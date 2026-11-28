@@ -42,3 +42,6 @@ dashboard-report.html
 
 # QA agent run outputs — keep the dir (README/.gitkeep), ignore per-run JSON
 /agent-runs/*.json
+/agent-runs/*.jsonl
+/agent-runs/*.md
+!/agent-runs/README.md
