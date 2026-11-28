@@ -232,7 +232,9 @@ jobs:
               BASE=$(git -C rider-web rev-list -1 --before="$PREV_TIME" HEAD)
               RANGE_NOTE="commits on $BRANCH since the last successful agent run ($PREV_TIME)"
             else
-              BASE=$(git -C rider-web rev-parse HEAD~10 2>/dev/null || true)
+              # --verify -q prints nothing when HEAD~10 doesn't exist (a plain rev-parse
+              # echoes the literal 'HEAD~10', which then breaks rev-list below).
+              BASE=$(git -C rider-web rev-parse --verify -q 'HEAD~10' 2>/dev/null || true)
               RANGE_NOTE="commits since HEAD~10 on $BRANCH (no earlier agent run found)"
             fi
             [ -z "$BASE" ] && BASE=$(git -C rider-web rev-list --max-parents=0 HEAD | tail -1)
