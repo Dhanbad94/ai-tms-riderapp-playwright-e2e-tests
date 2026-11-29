@@ -40,8 +40,12 @@ const DISPATCH_TEST_DRIVERS = [
   { label: 'assignee', phone: '8676913837', isdCode: '91', passcode: '1234', driverId: 5087 },
 ];
 
+// Preprod hosts were renamed to mirror staging (rider- / riderapi- / driverapi-).
+// The old ride-preprod / riderapp-preprod / driverapp-preprod names now resolve
+// to addresses that refuse connections — the cause of the Oct 2026 preprod
+// failures. Verified 2026-11-29 from preprod's own __NEXT_DATA__.runtimeConfig.
 const PREPROD_DRIVER_API: DriverApiConfig = {
-  baseUrl: 'https://driverapp-preprod.trackmyshuttle.com/driver/api/v1',
+  baseUrl: 'https://driverapi-preprod.trackmyshuttle.com/driver/api/v1',
   basicAuth: PREPROD_PROD_BASIC_AUTH,
   drivers: DISPATCH_TEST_DRIVERS,
 };
@@ -137,11 +141,11 @@ const STAGING: RiderEnvironmentConfig = {
   canCreateRides: true,
   allowCancelSmoke: true,
   orgs: {
-    // Staging's ODASAP pickup stop was relabeled "Automated OD ASAP QA" in the
-    // Oct-2026 data change (staging is the QA env). Preproduction/production keep
-    // the ODASAP_ORG default "Automated OD ASAP" (verified live: those two share
-    // a different stop set entirely), so the override is staging-scoped only.
-    asapOnly: { ...ODASAP_ORG, stops: { ...ODASAP_ORG.stops, pickup: 'Automated OD ASAP QA' } },
+    // Staging's ODASAP pickup was "Automated OD ASAP QA" from the Oct-2026 data
+    // change until 2026-11-27/29, when it was renamed back to "Automated OD ASAP"
+    // (verified live 2026-11-29) — the stale override made every ASAP test on
+    // staging time out waiting for the old name. Back to the shared default.
+    asapOnly: { ...ODASAP_ORG },
     futureBookingOnly: { ...ODFB_ORG },
     asapAndFuture: { ...PLACEHOLDER_ORG },
     fixedRoute: { ...PLACEHOLDER_ORG },
@@ -156,8 +160,8 @@ const PREPRODUCTION: RiderEnvironmentConfig = {
   name: 'preproduction',
   urls: {
     base: 'https://php-preprod.trackmyshuttle.com',
-    ride: 'https://ride-preprod.trackmyshuttle.com',
-    api: 'https://riderapp-preprod.trackmyshuttle.com',
+    ride: 'https://rider-preprod.trackmyshuttle.com',
+    api: 'https://riderapi-preprod.trackmyshuttle.com',
   },
   // Preproduction SHARES production's database — creating test rides here would
   // pollute prod data. So ride creation is BLOCKED (same as production); only the
@@ -170,7 +174,12 @@ const PREPRODUCTION: RiderEnvironmentConfig = {
   driverApi: PREPROD_DRIVER_API,
   orgs: {
     asapOnly: { ...ODASAP_ORG },
-    futureBookingOnly: { ...ODFB_ORG },
+    // ODFB was created on preproduction on 2026-11-29 (it was missing before,
+    // which made every Future Booking spec fail). Its preprod stop set differs
+    // from staging's: "Airport (ORD)" doesn't exist there, so altDropoff uses
+    // "Chicago 1". Verified live: pickup, dropoff, searchKeyword and altPickup
+    // all exist on preprod.
+    futureBookingOnly: { ...ODFB_ORG, stops: { ...ODFB_ORG.stops, altDropoff: 'Chicago 1' } },
     asapAndFuture: { ...PLACEHOLDER_ORG },
     fixedRoute: { ...PLACEHOLDER_ORG },
   },

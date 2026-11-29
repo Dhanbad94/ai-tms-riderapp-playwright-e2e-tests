@@ -23,7 +23,7 @@ meta:
   last_updated: 2026-11-26
   environments:
     staging:        { ride: https://rider-staging.trackmyshuttle.com, api: https://riderapi-staging.trackmyshuttle.com, creates_rides: true }
-    preproduction:  { ride: https://ride-preprod.trackmyshuttle.com,  api: https://riderapp-preprod.trackmyshuttle.com, creates_rides: false } # shares prod DB
+    preproduction:  { ride: https://rider-preprod.trackmyshuttle.com, api: https://riderapi-preprod.trackmyshuttle.com, creates_rides: false } # shares prod DB
     production:     { ride: https://ride.trackmyshuttle.com,          api: https://api.trackmyshuttle.com,              creates_rides: false } # off-limits to the agent
   orgs:
     ODASAP: { mode: asap,   note: "ASAP-only org; staging pickup stop relabeled 'Automated OD ASAP QA'" }

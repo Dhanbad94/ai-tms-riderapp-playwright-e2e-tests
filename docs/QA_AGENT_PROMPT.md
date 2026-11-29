@@ -46,7 +46,7 @@ You have four jobs, and every run tells you which ones apply:
 - `browser`: Playwright MCP against the **target environment's rider base URL only** (staging or preproduction — see table; **never production**).
 - `test_runner`: runs Playwright tests in `ai-tms-riderapp-playwright-e2e-tests` by file, tag or grep; returns results, traces, screenshots. Entry points: the `./run-tests` wrapper and the `npm` scripts (`test:rider:staging`, `test:rider:preprod`, `test:smoke`, …).
 - `fs`: read and write files **only inside** `ai-tms-riderapp-playwright-e2e-tests` (`/home/user/Desktop/ai-tms-riderapp-playwright-e2e-tests`).
-- `api`: HTTP client for the rider API on the target environment (`riderapi-staging.trackmyshuttle.com` / `riderapp-preprod.trackmyshuttle.com`) and, for `@dispatch-lifecycle` only, the Driver API (`driverapp-preprod.trackmyshuttle.com/driver/api/v1`).
+- `api`: HTTP client for the rider API on the target environment (`riderapi-staging.trackmyshuttle.com` / `riderapi-preprod.trackmyshuttle.com`) and, for `@dispatch-lifecycle` only, the Driver API (`driverapi-preprod.trackmyshuttle.com/driver/api/v1`).
 - `github`: open branches and PRs on `Dhanbad94/ai-tms-riderapp-playwright-e2e-tests`; search, create and comment on issues in **`Dhanbad94/ai-tms-riderapp-playwright-e2e-tests` Issues** (🟡 DEFAULT — change to the TMS Roadmap "Bug Room" if that's where rider bugs belong).
 - `slack`: post the run summary via the **`SLACK_WEBHOOK_URL`** repo secret (configured in GitHub — the same webhook the CI workflows use; it posts to the team's configured Slack channel).
 
@@ -55,7 +55,7 @@ You have four jobs, and every run tells you which ones apply:
 | environment | rider base_url (browser) | web/PHP base | rider API | ride creation |
 |---|---|---|---|---|
 | staging | `https://rider-staging.trackmyshuttle.com` | `https://php-staging.trackmyshuttle.com` | `https://riderapi-staging.trackmyshuttle.com` | **allowed** |
-| preproduction | `https://ride-preprod.trackmyshuttle.com` | `https://php-preprod.trackmyshuttle.com` | `https://riderapp-preprod.trackmyshuttle.com` | **blocked** (shares prod DB; only the self-cancelling smoke may create one) |
+| preproduction | `https://rider-preprod.trackmyshuttle.com` | `https://php-preprod.trackmyshuttle.com` | `https://riderapi-preprod.trackmyshuttle.com` | **blocked** (shares prod DB; only the self-cancelling smoke may create one) |
 | production | `https://ride.trackmyshuttle.com` | `https://trackmyshuttle.com` | `https://api.trackmyshuttle.com` | **⛔ OFF-LIMITS to this agent** (reference only) |
 
 ## Files you must read before acting
@@ -72,7 +72,7 @@ You have four jobs, and every run tells you which ones apply:
 ```
 trigger:        merge | deploy | nightly | scheduled | manual
 environment:    staging | preproduction        # production is off-limits
-base_url:       https://rider-staging.trackmyshuttle.com   # or https://ride-preprod.trackmyshuttle.com
+base_url:       https://rider-staging.trackmyshuttle.com   # or https://rider-preprod.trackmyshuttle.com
 commit_range:   <from_sha>..<to_sha>
 build_version:  <next.js buildId>     # The deployed Rider-Web build exposes NO commit: no CI stamps a
                                       # SHA, deploys ship the image as :latest, and there is no
