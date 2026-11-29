@@ -1,5 +1,5 @@
 import { test, expect } from '../../../fixtures/test-fixtures';
-import { getOrgConfig, canCreateRides, isOrgEnabled } from '../../../utils/rider-config';
+import { getRiderConfig, canCreateRides, isOrgEnabled } from '../../../utils/rider-config';
 import { RIDER_TAGS, RIDER_TIMEOUTS } from '../../../constants';
 import { SelectLocationPage } from '../../../pages/rider/SelectLocationPage';
 import { DateTimePicker } from '../../../pages/rider/DateTimePicker';
@@ -13,7 +13,10 @@ import { CancellationDialog } from '../../../pages/rider/CancellationDialog';
  * "How Was Your Experience?" — shared across ASAP and Future Booking), with
  * the Future Booking submission/cancellation flow instead of ASAP's.
  */
-const org = getOrgConfig('futureBookingOnly');
+// Read without getOrgConfig(): it throws when the org is disabled, and at
+// module scope that aborts test collection for the whole run (seen on
+// preproduction, where ODFB doesn't exist). Tests skip via isOrgEnabled().
+const org = getRiderConfig().orgs.futureBookingOnly;
 const { stops } = org;
 
 // RIDE-VOLUME REDUCTION: submitting feedback is a ONE-SHOT per ride (once given,

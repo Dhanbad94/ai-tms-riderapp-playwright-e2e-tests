@@ -1,5 +1,5 @@
 import { test, expect } from '../../../fixtures/test-fixtures';
-import { getOrgConfig, isOrgEnabled } from '../../../utils/rider-config';
+import { getRiderConfig, isOrgEnabled } from '../../../utils/rider-config';
 import { RIDER_TAGS, RIDER_TIMEOUTS } from '../../../constants';
 
 /**
@@ -18,7 +18,10 @@ import { RIDER_TAGS, RIDER_TIMEOUTS } from '../../../constants';
  * full ride creation test lives in future-e2e.spec.ts instead, alongside
  * the suite's other randomized-flow ride-creation tests.
  */
-const org = getOrgConfig('futureBookingOnly');
+// Read without getOrgConfig(): it throws when the org is disabled, and at
+// module scope that aborts test collection for the whole run (seen on
+// preproduction, where ODFB doesn't exist). Tests skip via isOrgEnabled().
+const org = getRiderConfig().orgs.futureBookingOnly;
 const { stops } = org;
 
 test.describe(`Future Booking — Stop Search ${RIDER_TAGS.FUTURE} ${RIDER_TAGS.UI_ONLY} ${RIDER_TAGS.REGRESSION} ${RIDER_TAGS.SAFE}`, () => {

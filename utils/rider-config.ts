@@ -40,8 +40,12 @@ const DISPATCH_TEST_DRIVERS = [
   { label: 'assignee', phone: '8676913837', isdCode: '91', passcode: '1234', driverId: 5087 },
 ];
 
+// Preprod hosts were renamed to mirror staging (rider- / riderapi- / driverapi-).
+// The old ride-preprod / riderapp-preprod / driverapp-preprod names now resolve
+// to addresses that refuse connections — the cause of the Oct 2026 preprod
+// failures. Verified 2026-11-29 from preprod's own __NEXT_DATA__.runtimeConfig.
 const PREPROD_DRIVER_API: DriverApiConfig = {
-  baseUrl: 'https://driverapp-preprod.trackmyshuttle.com/driver/api/v1',
+  baseUrl: 'https://driverapi-preprod.trackmyshuttle.com/driver/api/v1',
   basicAuth: PREPROD_PROD_BASIC_AUTH,
   drivers: DISPATCH_TEST_DRIVERS,
 };
@@ -156,8 +160,8 @@ const PREPRODUCTION: RiderEnvironmentConfig = {
   name: 'preproduction',
   urls: {
     base: 'https://php-preprod.trackmyshuttle.com',
-    ride: 'https://ride-preprod.trackmyshuttle.com',
-    api: 'https://riderapp-preprod.trackmyshuttle.com',
+    ride: 'https://rider-preprod.trackmyshuttle.com',
+    api: 'https://riderapi-preprod.trackmyshuttle.com',
   },
   // Preproduction SHARES production's database — creating test rides here would
   // pollute prod data. So ride creation is BLOCKED (same as production); only the
@@ -170,7 +174,13 @@ const PREPRODUCTION: RiderEnvironmentConfig = {
   driverApi: PREPROD_DRIVER_API,
   orgs: {
     asapOnly: { ...ODASAP_ORG },
-    futureBookingOnly: { ...ODFB_ORG },
+    // The ODFB (Future Booking) test org does NOT exist on preproduction:
+    // organization-details for ODFB returns code 204 "Code is incorrect"
+    // (checked 2026-11-29; it does exist on staging and production). With it
+    // enabled, all Future Booking specs failed on an empty stop list. Disabled
+    // so they skip via isOrgEnabled('futureBookingOnly'). Re-enable with
+    // { ...ODFB_ORG } once an ODFB org is created on preproduction.
+    futureBookingOnly: { ...PLACEHOLDER_ORG },
     asapAndFuture: { ...PLACEHOLDER_ORG },
     fixedRoute: { ...PLACEHOLDER_ORG },
   },
