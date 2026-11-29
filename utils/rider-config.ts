@@ -141,11 +141,11 @@ const STAGING: RiderEnvironmentConfig = {
   canCreateRides: true,
   allowCancelSmoke: true,
   orgs: {
-    // Staging's ODASAP pickup stop was relabeled "Automated OD ASAP QA" in the
-    // Oct-2026 data change (staging is the QA env). Preproduction/production keep
-    // the ODASAP_ORG default "Automated OD ASAP" (verified live: those two share
-    // a different stop set entirely), so the override is staging-scoped only.
-    asapOnly: { ...ODASAP_ORG, stops: { ...ODASAP_ORG.stops, pickup: 'Automated OD ASAP QA' } },
+    // Staging's ODASAP pickup was "Automated OD ASAP QA" from the Oct-2026 data
+    // change until 2026-11-27/29, when it was renamed back to "Automated OD ASAP"
+    // (verified live 2026-11-29) — the stale override made every ASAP test on
+    // staging time out waiting for the old name. Back to the shared default.
+    asapOnly: { ...ODASAP_ORG },
     futureBookingOnly: { ...ODFB_ORG },
     asapAndFuture: { ...PLACEHOLDER_ORG },
     fixedRoute: { ...PLACEHOLDER_ORG },
