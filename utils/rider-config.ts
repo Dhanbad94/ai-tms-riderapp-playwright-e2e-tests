@@ -174,13 +174,12 @@ const PREPRODUCTION: RiderEnvironmentConfig = {
   driverApi: PREPROD_DRIVER_API,
   orgs: {
     asapOnly: { ...ODASAP_ORG },
-    // The ODFB (Future Booking) test org does NOT exist on preproduction:
-    // organization-details for ODFB returns code 204 "Code is incorrect"
-    // (checked 2026-11-29; it does exist on staging and production). With it
-    // enabled, all Future Booking specs failed on an empty stop list. Disabled
-    // so they skip via isOrgEnabled('futureBookingOnly'). Re-enable with
-    // { ...ODFB_ORG } once an ODFB org is created on preproduction.
-    futureBookingOnly: { ...PLACEHOLDER_ORG },
+    // ODFB was created on preproduction on 2026-11-29 (it was missing before,
+    // which made every Future Booking spec fail). Its preprod stop set differs
+    // from staging's: "Airport (ORD)" doesn't exist there, so altDropoff uses
+    // "Chicago 1". Verified live: pickup, dropoff, searchKeyword and altPickup
+    // all exist on preprod.
+    futureBookingOnly: { ...ODFB_ORG, stops: { ...ODFB_ORG.stops, altDropoff: 'Chicago 1' } },
     asapAndFuture: { ...PLACEHOLDER_ORG },
     fixedRoute: { ...PLACEHOLDER_ORG },
   },
