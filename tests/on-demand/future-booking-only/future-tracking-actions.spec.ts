@@ -23,6 +23,13 @@ import { RIDER_TAGS, RIDER_TIMEOUTS } from '../../../constants';
  * of drag state, which is what actually matters end-to-end.
  */
 const rc = getRiderConfig();
+
+/** The "Back to Home" button isn't deployed to preproduction yet (2026-11-30),
+ *  so the two tests that need it are declared skipped there — declared, not
+ *  skipped in the body, so the setup doesn't book a ride first. Remove once
+ *  preprod ships the button. */
+const BACK_TO_HOME_SKIP = 'Back to Home button not deployed to preproduction yet';
+const testUnlessPreprod = rc.name === 'preproduction' ? test.skip : test;
 const org = rc.orgs.futureBookingOnly;
 
 async function submitFutureRideAndGetCode(page: import('@playwright/test').Page): Promise<string> {
@@ -109,7 +116,7 @@ test.describe(`Future Booking — Tracking Actions ${RIDER_TAGS.FUTURE} ${RIDER_
   });
 
   /** Verify that "Create New Request" and "Back to Home" are both visible after dragging the personal-details sheet. */
-  test('@sanity TRACK_004: Verify that "Create New Request" and "Back to Home" are both visible after dragging the bottom sheet', async ({ confirmationPage }) => {
+  testUnlessPreprod('@sanity TRACK_004: Verify that "Create New Request" and "Back to Home" are both visible after dragging the bottom sheet', { annotation: { type: 'skip-reason', description: BACK_TO_HOME_SKIP } }, async ({ confirmationPage }) => {
     await confirmationPage.dragBottomSheet(-300);
     await expect(confirmationPage.createNewRequestLink).toBeVisible();
     await expect(confirmationPage.backToHomeButton).toBeVisible();
@@ -134,7 +141,7 @@ test.describe(`Future Booking — Tracking Actions ${RIDER_TAGS.FUTURE} ${RIDER_
   });
 
   /** Verify that clicking "Back to Home" navigates to the bare landing page. */
-  test('@sanity TRACK_007: Verify that clicking "Back to Home" opens the bare landing page', async ({ page, confirmationPage }) => {
+  testUnlessPreprod('@sanity TRACK_007: Verify that clicking "Back to Home" opens the bare landing page', { annotation: { type: 'skip-reason', description: BACK_TO_HOME_SKIP } }, async ({ page, confirmationPage }) => {
     await expect(confirmationPage.backToHomeButton).toBeVisible({ timeout: RIDER_TIMEOUTS.CONFIRMATION });
     await confirmationPage.clickBackToHome();
     // Live-verified: lands on the marketing site's bare root, "Here to Book

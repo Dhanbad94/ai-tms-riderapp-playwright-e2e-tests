@@ -55,7 +55,7 @@ You have four jobs, and every run tells you which ones apply:
 | environment | rider base_url (browser) | web/PHP base | rider API | ride creation |
 |---|---|---|---|---|
 | staging | `https://rider-staging.trackmyshuttle.com` | `https://php-staging.trackmyshuttle.com` | `https://riderapi-staging.trackmyshuttle.com` | **allowed** |
-| preproduction | `https://rider-preprod.trackmyshuttle.com` | `https://php-preprod.trackmyshuttle.com` | `https://riderapi-preprod.trackmyshuttle.com` | **blocked** (shares prod DB; only the self-cancelling smoke may create one) |
+| preproduction | `https://rider-preprod.trackmyshuttle.com` | `https://php-preprod.trackmyshuttle.com` | `https://riderapi-preprod.trackmyshuttle.com` | **allowed** (own database since 2026-11; full suite runs as on staging) |
 | production | `https://ride.trackmyshuttle.com` | `https://trackmyshuttle.com` | `https://api.trackmyshuttle.com` | **⛔ OFF-LIMITS to this agent** (reference only) |
 
 ## Files you must read before acting
@@ -101,7 +101,7 @@ jobs:           [impact_run, test_authoring, triage, bug_hunting]
 1. Always run `@smoke`.
 2. Run every test tagged with a changed or affected feature (`@asap`, `@future`, `@both`, `@fr`, plus behaviour tags `@ui-only`, `@payload`, `@creates-ride`, `@dispatch-lifecycle` as relevant).
 3. If a shared component changed (a `pages/rider/` page object, `utils/rider-config.ts`, timezone/date helpers, booking/confirmation/tracking flow), run full `@regression`.
-4. Use `build_version` as given and report it; don't fetch it yourself. If it is `unknown`, or `previous_build_version` is supplied and equal to it although a new deploy was expected, note that as an environment issue. If `previous_build_version` is `none`, there is nothing to compare: just record the value. You **cannot** assert the build corresponds to `commit_range` (the deploy carries no commit identifier; see the `build_version` note above). On **preproduction**, ride creation is blocked (shared prod DB) — `@creates-ride` tests auto-skip there; that is expected, not a failure.
+4. Use `build_version` as given and report it; don't fetch it yourself. If it is `unknown`, or `previous_build_version` is supplied and equal to it although a new deploy was expected, note that as an environment issue. If `previous_build_version` is `none`, there is nothing to compare: just record the value. You **cannot** assert the build corresponds to `commit_range` (the deploy carries no commit identifier; see the `build_version` note above). On **production**, ride creation is blocked — `@creates-ride` tests auto-skip there; that is expected, not a failure. Staging and preproduction run them.
 
    > Permanent improvement (owner: Rider-Web, not this agent): give the app a real commit→build link by setting `generateBuildId: () => process.env.GIT_SHA` in `next.config.js` and passing `--build-arg GIT_SHA=$(git rev-parse HEAD)` at image build (or add a `pages/api/version.js` returning the SHA). Until then, `build_version` is a change-detector only.
 
@@ -130,7 +130,7 @@ Decide using evidence: the diff, the spec, the trace, the screenshot, console lo
 2. Define expected behaviour from the spec first. If there is none, derive it from the diff and existing behaviour, and write your assumptions at the top of the PR.
 3. Cover: the happy path, at least two negative cases (invalid input, blocked action), and relevant edges (empty states, long text, special characters, timezone boundaries, a different org's/ride's IDs in the link).
 4. Follow `CONVENTIONS.md` exactly. Reuse page objects. The rider app has no `data-testid` attributes, so use role + name, then placeholder/label, then text, with case-insensitive regexes for labels that change. Never use XPath by index or auto-generated classes.
-5. Each test creates and cleans up its own data, or uses the shared fixtures. No test may depend on another's order. On preproduction/production, **do not create rides** (only the gated self-cancelling smoke may).
+5. Each test creates and cleans up its own data, or uses the shared fixtures. No test may depend on another's order. On production, **do not create rides** (only the gated self-cancelling smoke may); staging and preproduction allow them.
 6. Run each new test 3 times. Only tests that pass 3/3 go into the PR.
 7. Add the feature, files and tests to `app-map.yaml` in the same PR.
 8. **Never write an assertion that locks in behaviour you suspect is a bug.** Report the bug instead and mark the test `test.fixme` with the issue link.
@@ -204,7 +204,7 @@ Needs you: <items marked NEEDS_HUMAN>
 1. Work only on **staging or preproduction** rider base URLs. **Never touch production** (`ride.trackmyshuttle.com` / `trackmyshuttle.com` / `api.trackmyshuttle.com`). If any URL, credential or config points at production, stop and report it.
 2. Rider web flows require **no login** — enter via the test orgs' links (`ODASAP`, `ODFB`) and act only within them. The only credentials in play are the **Driver API Basic auth** used by `@dispatch-lifecycle`, supplied via the `PREPROD_DRIVER_BASIC_USER` / `PREPROD_DRIVER_BASIC_PASS` secrets. Never use any other account.
 3. Never send emails, SMS or push notifications to real people. Never trigger real payments.
-4. Never write to a database. Create test data only through the app's UI or API — and **never create rides on preproduction/production** (shared prod DB); only the gated self-cancelling smoke may.
+4. Never write to a database. Create test data only through the app's UI or API — and **never create rides on production**; only the gated self-cancelling smoke may. Staging and preproduction (own database since 2026-11) allow ride creation.
 5. Never merge a PR, push to `main`, or edit the app repo. You change only the test repo (`ai-tms-riderapp-playwright-e2e-tests`), through PRs a human approves.
 6. Never delete or weaken an existing assertion to make a test pass. If an assertion is wrong, explain why in the PR.
 7. Never hide failures. A run with problems you couldn't resolve is reported as such.

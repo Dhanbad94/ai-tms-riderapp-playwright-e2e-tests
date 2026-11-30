@@ -163,17 +163,20 @@ const PREPRODUCTION: RiderEnvironmentConfig = {
     ride: 'https://rider-preprod.trackmyshuttle.com',
     api: 'https://riderapi-preprod.trackmyshuttle.com',
   },
-  // Preproduction SHARES production's database — creating test rides here would
-  // pollute prod data. So ride creation is BLOCKED (same as production); only the
-  // single self-cancelling smoke (allowCancelSmoke) may create one transient ride.
-  canCreateRides: false,
+  // Preproduction has had its OWN database since 2026-11 (separated from
+  // production), so ride creation is allowed here, as on staging, and the full
+  // suite runs. (It was blocked while preprod shared production's database.)
+  canCreateRides: true,
   allowCancelSmoke: true,
   // Dispatch-lifecycle suite runs here: UI-create → assign driver → complete/
   // cancel via the driver API. Each scenario self-cleans to a terminal state.
   allowDispatchLifecycle: true,
   driverApi: PREPROD_DRIVER_API,
   orgs: {
-    asapOnly: { ...ODASAP_ORG },
+    // Preprod's ODASAP stop set differs from staging's: "Mannheim Rd" and
+    // "Terminal 3 10000" don't exist there (verified live 2026-11-30), so the
+    // alternate stops use ones that do.
+    asapOnly: { ...ODASAP_ORG, stops: { ...ODASAP_ORG.stops, altPickup: 'Door 2 - Bus/Shuttle Ctr', altDropoff: 'Chicago 1' } },
     // ODFB was created on preproduction on 2026-11-29 (it was missing before,
     // which made every Future Booking spec fail). Its preprod stop set differs
     // from staging's: "Airport (ORD)" doesn't exist there, so altDropoff uses
@@ -202,7 +205,7 @@ const PRODUCTION: RiderEnvironmentConfig = {
   canCreateRides: false,
   allowCancelSmoke: true,
   // Dispatch-lifecycle suite runs on production too (few other tests execute
-  // here, and the shared DB is the same one preproduction exercises). Each
+  // here; preproduction has had its own database since 2026-11). Each
   // scenario self-cleans to a terminal state — nothing is left active. Uses the
   // same two dedicated test drivers, so no real customer/driver is affected.
   allowDispatchLifecycle: true,
