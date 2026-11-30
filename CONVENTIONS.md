@@ -51,7 +51,7 @@ hostnames, org IDs or stop names in a spec.
 Target the app via config: `page.goto(rc.urls.ride)`, API intercepts via `rc.urls.api`.
 
 Two active test orgs: **`ODASAP`** (ASAP) and **`ODFB`** (Future Booking). Ride
-creation is allowed on **staging only**; preproduction shares prod's DB and
+creation is allowed on **staging and preproduction** (preprod has its own database since 2026-11) and
 production is off-limits — `@creates-ride` specs auto-skip there via `canCreateRides()`.
 
 ## Test structure & naming

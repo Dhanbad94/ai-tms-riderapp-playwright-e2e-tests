@@ -385,7 +385,7 @@ test.describe(`ASAP Only — Dispatch Lifecycle ${RIDER_TAGS.ASAP} ${RIDER_TAGS.
 // Bad auth, missing/invalid parameters, and invalid targets. Every error
 // response carries a semantic `body.code` (the HTTP status is inconsistent —
 // auth failures return HTTP 200 with a body-level 401), so assertions check
-// `body.code`. No rides are created — safe for the shared preprod/prod DB.
+// `body.code`. No rides are created — safe for preprod and prod.
 // ============================================================================
 
 const NEG_DEVICE = {

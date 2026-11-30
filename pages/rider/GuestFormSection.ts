@@ -7,6 +7,15 @@ import type { OrgModeConfig } from '../../types';
  * Page Object for the "Enter Ride Details" form (GuestFormFullPage).
  * Handles name, phone, riders, special assistance, notes, and submission.
  */
+/** Letters-only random suffix, e.g. "qkzmfab" (26^7 ≈ 8 billion values, so
+ *  parallel workers don't collide — a time-based stamp repeated within the
+ *  same millisecond). */
+function letterStamp(len = 7): string {
+  let out = '';
+  for (let i = 0; i < len; i++) out += String.fromCharCode(97 + Math.floor(Math.random() * 26));
+  return out;
+}
+
 export class GuestFormSection {
   readonly page: Page;
   readonly formTitle: Locator;
@@ -119,8 +128,11 @@ export class GuestFormSection {
   async fillRequiredFields(overrides: Partial<{ name: string; phone: string; countryCode: string; riders: number }> = {}) {
     const config = getRiderConfig();
     const org = Object.values(config.orgs).find(o => o.enabled) as OrgModeConfig;
-    const ts = Date.now().toString(36).slice(-4);
-    const name = overrides.name ? `PW_${overrides.name}_${ts}` : `PW_Rider_${ts}`;
+    // The name field keeps letters only — it strips "_" and digits (so
+    // "PW_Rider_ut6e" was saved as "PWRiderute"). Build a letters-only, unique
+    // name so nothing is stripped and concurrent rides stay distinguishable
+    // (the dispatch suite finds its ride in the driver queue by this name).
+    const name = overrides.name ? `PW${overrides.name}${letterStamp()}` : `PWRider${letterStamp()}`;
     const phone = overrides.phone || org.phone.number;
     const countryCode = overrides.countryCode || org.phone.countryCode;
     // Random rider count between 1-3 if not specified
@@ -131,9 +143,11 @@ export class GuestFormSection {
     await this.fillPhone(phone);
     await this.selectRiders(riders);
 
-    // Return the values actually entered so callers can assert them downstream
-    // (e.g. the rider-details card on the tracking screen).
-    return { name, phone, countryCode, riders };
+    // Return what the name field actually HOLDS (the value the app saves and
+    // shows downstream — tracking card, driver queue), not what was typed, so
+    // callers stay correct even if the field's sanitising rules change.
+    const savedName = await this.nameInput.inputValue();
+    return { name: savedName, phone, countryCode, riders };
   }
 
   async submitForm() {
