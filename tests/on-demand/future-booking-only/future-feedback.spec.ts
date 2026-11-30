@@ -17,6 +17,11 @@ import { CancellationDialog } from '../../../pages/rider/CancellationDialog';
 // module scope that aborts test collection for the whole run (seen on
 // preproduction, where ODFB doesn't exist). Tests skip via isOrgEnabled().
 const org = getRiderConfig().orgs.futureBookingOnly;
+
+/** Declared-skipped on staging (not skipped in the body, so the shared-ride
+ *  setup doesn't try to book). Remove once staging FB booking works again. */
+const STAGING_FB_SKIP = 'Staging Future Booking API rejects valid slots (Invalid time slot / Booking capacity has changed) since 2026-11-30 — re-enable once fixed';
+const testUnlessStaging = getRiderConfig().name === 'staging' ? test.skip : test;
 const { stops } = org;
 
 // RIDE-VOLUME REDUCTION: submitting feedback is a ONE-SHOT per ride (once given,
@@ -102,7 +107,7 @@ test.describe(`Future Booking — Feedback After Cancel ${RIDER_TAGS.FUTURE} ${R
   // ── Feedback Modal UI ─────────────────────────────────────────────
 
   /** Verify that the feedback modal opens with the "How Was Your Experience?" heading after a cancellation. */
-  test('@smoke FFB_001: Verify that the feedback modal opens with the How Was Your Experience heading after a cancellation', async ({ page }) => {
+  testUnlessStaging('@smoke FFB_001: Verify that the feedback modal opens with the How Was Your Experience heading after a cancellation', { annotation: { type: 'skip-reason', description: STAGING_FB_SKIP } }, async ({ page }) => {
     await openFeedbackOnSharedRide(page);
     await expect(page.getByText('How Was Your Experience?')).toBeVisible();
   });
