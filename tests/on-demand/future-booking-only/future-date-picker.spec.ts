@@ -58,17 +58,12 @@ test.describe(`Future Booking — Date Picker ${RIDER_TAGS.FUTURE} ${RIDER_TAGS.
     // "Today"/formatted text back isn't reliable for comparison (MUI won't
     // fire onChange for reselecting the same underlying date), so identify
     // the currently-selected cell directly via MUI's own Mui-selected class.
-    await dateTimePicker.openDatePicker();
-    // Wait for the calendar to settle (availability applied, blank filler cells
-    // excluded) before reading — a bare read here used to catch an empty ""
-    // filler cell and fail the switch. See DateTimePicker.waitForEnabledDayNumbers.
-    const enabledDays = await dateTimePicker.waitForEnabledDayNumbers();
-    const currentDay = (await dateTimePicker.page.locator('.MuiPickersDay-root.Mui-selected').first().textContent())?.trim() ?? '';
-    const otherDay = enabledDays.find(d => d !== currentDay);
+    // Next month included — on a month's last day the opening view may hold
+    // only today (see DateTimePicker.availableDateCandidates).
+    const otherDay = await dateTimePicker.selectDifferentAvailableDate();
     // When the org genuinely has only one available date there is nothing to
     // switch to — skip rather than report a false failure.
-    test.skip(!otherDay, 'Org has only one available date today — cannot verify switching to a different date');
-    await dateTimePicker.selectDateByDay(otherDay!);
+    test.skip(!otherDay, 'Org has only one available date — cannot verify switching to a different date');
 
     await expect(dateTimePicker.timeInput).toHaveValue('');
     await expect(dateTimePicker.nextButton).toBeDisabled({ timeout: 5_000 });

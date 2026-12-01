@@ -30,10 +30,6 @@ const rc = getRiderConfig();
  *  preprod ships the button. */
 const BACK_TO_HOME_SKIP = 'Back to Home button not deployed to preproduction yet';
 const testUnlessPreprod = rc.name === 'preproduction' ? test.skip : test;
-
-/** Declared-skipped on staging — see future-feedback.spec.ts. */
-const STAGING_FB_SKIP = 'Staging Future Booking API rejects valid slots (Invalid time slot / Booking capacity has changed) since 2026-11-30 — re-enable once fixed';
-const testUnlessStaging = rc.name === 'staging' ? test.skip : test;
 const org = rc.orgs.futureBookingOnly;
 
 async function submitFutureRideAndGetCode(page: import('@playwright/test').Page): Promise<string> {
@@ -88,7 +84,7 @@ test.describe(`Future Booking — Tracking Actions ${RIDER_TAGS.FUTURE} ${RIDER_
   });
 
   /** Verify that the tracking screen's bottom-sheet drag handle is visible after a ride is created. */
-  testUnlessStaging('@smoke TRACK_001: Verify that the tracking screen bottom-sheet drag handle is visible after a ride is created', { annotation: { type: 'skip-reason', description: STAGING_FB_SKIP } }, async ({ confirmationPage }) => {
+  test('@smoke TRACK_001: Verify that the tracking screen bottom-sheet drag handle is visible after a ride is created', async ({ confirmationPage }) => {
     await expect(confirmationPage.dragHandle).toBeVisible({ timeout: RIDER_TIMEOUTS.CONFIRMATION });
   });
 
