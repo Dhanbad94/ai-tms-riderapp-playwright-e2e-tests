@@ -276,7 +276,10 @@ test.describe(`Future Booking — Date/Slot Edge Cases (mocked) ${RIDER_TAGS.FUT
     // This exact message (timeSlotError in guestForm.js) only fires when the
     // slot-less date being evaluated IS today — the filter block that sets it
     // is nested inside `if (dayjs(selectedDate).isSame(dayjs(), "day"))`.
-    const today = new Date().toISOString().slice(0, 10);
+    // "Today" as the APP sees it — the browser's date in its configured time
+    // zone (playwright.config timezoneId), not the UTC date of the test runner
+    // (they differ around midnight, which made this test fail at ~00:00 Chicago).
+    const today = await page.evaluate(() => new Date().toLocaleDateString('en-CA'));
     await page.route(`${config.urls.api}/**/dates/*`, async (route) => {
       await route.fulfill({
         status: 200, contentType: 'application/json',
@@ -294,5 +297,56 @@ test.describe(`Future Booking — Date/Slot Edge Cases (mocked) ${RIDER_TAGS.FUT
     await expect.poll(() => dateTimePicker.getInlineErrorText(), { timeout: 10_000 })
       .toMatch(/No time slots available on this date!/i);
     await expect(dateTimePicker.timeInput).toBeDisabled({ timeout: 10_000 });
+  });
+});
+
+/**
+ * Month boundary: on the last day of a month the calendar opens on that month,
+ * where today may be the ONLY available date — every later date of the org's
+ * window is on the next month's page. Once today's slots are over, the
+ * date search must page forward instead of giving up (production run
+ * 46502660193 on 2026-11-30: 30 Future Booking tests failed with "No bookable
+ * slot found among 1 candidate dates").
+ *
+ * The browser clock is pinned to Dec 31, 14:00 America/Chicago and /dates +
+ * /slots are mocked (Dec 31 has no slots left; Jan 1-10 have slots), so this is
+ * deterministic and creates nothing.
+ */
+test.describe(`Future Booking — Month Boundary (mocked) ${RIDER_TAGS.FUTURE} ${RIDER_TAGS.PAYLOAD} ${RIDER_TAGS.SAFE} ${RIDER_TAGS.REGRESSION}`, () => {
+  test.use({ timezoneId: 'America/Chicago' });
+
+  test.beforeEach(() => {
+    test.skip(!isOrgEnabled('futureBookingOnly'), 'Future Booking org not configured for this environment — set trackingId/stops in rider-config.ts');
+  });
+
+  /** Verify that when today (the last day of the month) has no slots left, the date search moves to the next month and finds a bookable date. */
+  test('FB_DT_006: Verify that on the last day of a month with no slots left the date search moves to the next month and finds a bookable date', async ({ page, selectLocationPage, dateTimePicker }) => {
+    await page.clock.install({ time: new Date('2026-12-31T14:00:00-06:00') });
+    const only = ['2026-12-31', ...Array.from({ length: 10 }, (_, i) => `2027-01-${String(i + 1).padStart(2, '0')}`)];
+    await page.route(`${config.urls.api}/**/dates/*`, (route) => route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ code: 200, response: { availability: true, from: only[0], to: only.at(-1), only, type: 2 } }),
+    }));
+    const slots = Array.from({ length: 8 }, (_, i) => {
+      const h = 9 + i;
+      return { time: `${String(h).padStart(2, '0')}:00:00`, text: `${((h + 11) % 12) + 1}:00 ${h < 12 ? 'AM' : 'PM'}`, total_seats: 10, seats_available: 10 };
+    });
+    const slotDates: string[] = [];
+    await page.route(`${config.urls.api}/**/slots/*`, (route) => {
+      const date = new URL(route.request().url()).searchParams.get('date') ?? '';
+      slotDates.push(date);
+      return route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify({ code: 200, response: { type: 1, interval: '60', min: { value: 30, type: '1' }, max: { value: 10, type: '3' }, slots: date === only[0] ? [] : slots } }),
+      });
+    });
+
+    await selectLocationPage.goto(org.trackingId);
+    await selectLocationPage.selectBothStops(stops.pickup, stops.dropoff);
+    await dateTimePicker.ensureBookableSlot();
+
+    await expect(dateTimePicker.timeInput).toBeEnabled();
+    await expect(dateTimePicker.dateInput).toHaveValue(/Jan, 2027/);
+    expect(slotDates.at(-1), 'the bookable date found is in January').toMatch(/^2027-01-/);
   });
 });

@@ -116,10 +116,16 @@ export class DateTimePicker {
     // per candidate date. A second click on the date field toggles an
     // already-open popper CLOSED, after which selectDateByDay waits forever for a
     // day cell that is no longer visible. Skip the click when it's already open.
-    const alreadyOpen = await this.page.locator('.MuiPickersDay-root').first()
-      .isVisible().catch(() => false);
-    if (!alreadyOpen) {
+    // A popper that is mid-close (just after a day was picked) still shows for
+    // ~a few hundred ms, so a single "is it open?" read can be a false positive
+    // and the follow-up click can land mid-animation. Let it settle, then click
+    // only when it is really closed; retry a few times.
+    const dayCell = this.page.locator('.MuiPickersDay-root').first();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await this.page.waitForTimeout(400);
+      if (await dayCell.isVisible().catch(() => false)) break;
       await this.dateInput.click();
+      if (await dayCell.waitFor({ state: 'visible', timeout: 3_000 }).then(() => true, () => false)) break;
     }
     await this.calendarPopper.first().waitFor({ state: 'visible', timeout: RIDER_TIMEOUTS.DATE_PICKER });
     // The popper container mounts a beat before its day cells render (and
@@ -222,6 +228,70 @@ export class DateTimePicker {
     const day = enabledDays[Math.floor(Math.random() * enabledDays.length)]!;
     await this.selectDateByDay(day);
     return day;
+  }
+
+  /** MUI calendar header label of the month in view, e.g. "December 2026". */
+  private async visibleMonthLabel(): Promise<string> {
+    return ((await this.page.locator('.MuiPickersCalendarHeader-label').first().textContent().catch(() => '')) ?? '').trim();
+  }
+
+  /** "<month label> <day>" of the calendar's currently-selected date ('' if none in view). Calendar must be open. */
+  private async selectedDateKey(): Promise<string> {
+    const day = ((await this.page.locator('.MuiPickersDay-root.Mui-selected').first().textContent({ timeout: 2_000 }).catch(() => '')) ?? '').trim();
+    return day ? `${await this.visibleMonthLabel()} ${day}` : '';
+  }
+
+  /**
+   * Move the open calendar to the next month. Returns false when the arrow is
+   * missing/disabled (the org's availability window ends this month).
+   */
+  async goToNextMonth(): Promise<boolean> {
+    const next = this.page.getByRole('button', { name: /^Next month$/i }).first();
+    if (!(await next.isVisible().catch(() => false)) || (await next.isDisabled().catch(() => true))) return false;
+    const before = await this.visibleMonthLabel();
+    await next.click();
+    await expect.poll(() => this.visibleMonthLabel(), { timeout: RIDER_TIMEOUTS.DATE_PICKER }).not.toBe(before);
+    await this.page.locator('.MuiPickersDay-root').first().waitFor({ state: 'visible', timeout: RIDER_TIMEOUTS.DATE_PICKER });
+    return true;
+  }
+
+  /**
+   * Open the calendar and list org-available dates not in `tried` (keys are
+   * "<month label> <day>"). When the visible month has none left, moves to the
+   * NEXT month and looks there — the org's window (e.g. today + 10 days) often
+   * spans a month boundary, and on the last day(s) of a month the opening view
+   * holds only today. Without this hop every date search on e.g. Nov 30 saw
+   * "1 candidate date" and failed once today's slots were over (prod run
+   * 46502660193, 30 Future Booking failures).
+   */
+  private async availableDateCandidates(tried: Set<string>): Promise<{ key: string; day: string }[]> {
+    await this.openDatePicker();
+    for (let hop = 0; hop < 2; hop++) {
+      const days = hop === 0
+        ? await this.waitForEnabledDayNumbers().catch(() => [] as string[])
+        : await expect.poll(() => this.getEnabledDayNumbers(), { timeout: RIDER_TIMEOUTS.DATE_PICKER })
+            .not.toHaveLength(0).then(() => this.getEnabledDayNumbers(), () => [] as string[]);
+      const month = await this.visibleMonthLabel();
+      const left = days.map((day) => ({ key: `${month} ${day}`, day })).filter((c) => !tried.has(c.key));
+      if (left.length) return left;
+      if (!(await this.goToNextMonth())) break;
+    }
+    return [];
+  }
+
+  /**
+   * Select an org-available date OTHER than the currently-selected one (next
+   * month included). Returns the day-of-month picked, or null when the org has
+   * no other available date at all.
+   */
+  async selectDifferentAvailableDate(): Promise<string | null> {
+    await this.openDatePicker();
+    const current = await this.selectedDateKey();
+    const candidates = await this.availableDateCandidates(new Set(current ? [current] : []));
+    const pick = candidates[0];
+    if (!pick) return null;
+    await this.selectDateByDay(pick.day);
+    return pick.day;
   }
 
   /** Current value shown in the date field — literal "Today" when today is selected. */
@@ -379,13 +449,16 @@ export class DateTimePicker {
       // Auto-selected date has no bookable slots — hop to another date below.
     }
 
+    // The auto-selected date is sold out / past its last slot: never retry it.
     await this.openDatePicker();
-    const enabledDays = await this.waitForEnabledDayNumbers();
-    const candidates = [...enabledDays].sort(() => Math.random() - 0.5).slice(0, maxAttempts);
-
-    for (const day of candidates) {
-      await this.openDatePicker();
-      await this.selectDateByDay(day);
+    const current = await this.selectedDateKey();
+    const tried = new Set<string>(current ? [current] : []);
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const candidates = await this.availableDateCandidates(tried);
+      if (candidates.length === 0) break;
+      const pick = candidates[Math.floor(Math.random() * candidates.length)]!;
+      tried.add(pick.key);
+      await this.selectDateByDay(pick.day);
       try {
         await expect(this.timeInput).toBeEnabled({ timeout: RIDER_TIMEOUTS.SLOTS_LOAD });
         return;
@@ -393,7 +466,7 @@ export class DateTimePicker {
         // This date is also sold out — loop tries the next candidate.
       }
     }
-    throw new Error(`No bookable slot found among ${candidates.length} candidate dates (all sold out or errored).`);
+    throw new Error(`No bookable slot found after trying ${[...tried].join(', ') || 'no'} (all sold out or errored).`);
   }
 
   /**
@@ -443,23 +516,22 @@ export class DateTimePicker {
    * chip already IS a real, selectable slot.
    */
   async selectRandomDateAndTime(maxAttempts = 5): Promise<{ day: string; label: string }> {
-    await this.openDatePicker();
-    const enabledDays = await this.waitForEnabledDayNumbers();
-    const candidates = [...enabledDays].sort(() => Math.random() - 0.5).slice(0, maxAttempts);
-
+    const tried = new Set<string>();
     let day: string | undefined;
-    for (const candidate of candidates) {
-      await this.openDatePicker();
-      await this.selectDateByDay(candidate);
+    for (let attempt = 0; attempt < maxAttempts && !day; attempt++) {
+      const candidates = await this.availableDateCandidates(tried);
+      if (candidates.length === 0) break;
+      const pick = candidates[Math.floor(Math.random() * candidates.length)]!;
+      tried.add(pick.key);
+      await this.selectDateByDay(pick.day);
       try {
         await expect(this.timeInput).toBeEnabled({ timeout: RIDER_TIMEOUTS.SLOTS_LOAD });
-        day = candidate;
-        break;
+        day = pick.day;
       } catch {
         // Sold out — try the next candidate date.
       }
     }
-    if (!day) throw new Error(`No bookable date found among ${candidates.length} random candidates (all sold out or errored).`);
+    if (!day) throw new Error(`No bookable date found after trying ${[...tried].join(', ') || 'no'} (all sold out or errored).`);
 
     const label = await this.pickRandomSlotViaGridView();
     return { day, label };

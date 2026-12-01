@@ -86,7 +86,14 @@ export default defineConfig({
     actionTimeout: TIMEOUTS.ACTION,
     navigationTimeout: TIMEOUTS.NAVIGATION,
     locale: "en-US",
-    timezoneId: "America/New_York",
+    // The test orgs (ODASAP, ODFB) are at Chicago O'Hare, so the browser runs in
+    // the ORG's time zone, like a real rider. The app checks slot lead time and
+    // "today" against the browser clock: with America/New_York (1 h ahead) the
+    // client treated slots as expired an hour early, and from 05:00-06:00 UTC it
+    // was already "tomorrow" in the browser while the server (Chicago) offered
+    // tomorrow's 12:00 AM slot — which the browser then rejected (FB_TP_003/007/
+    // 008, FB_DT_004 failing on every env in that window).
+    timezoneId: "America/Chicago",
   },
 
   projects: [
