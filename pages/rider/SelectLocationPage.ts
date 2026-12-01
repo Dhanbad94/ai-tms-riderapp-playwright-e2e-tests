@@ -1,4 +1,4 @@
-import { Page, Locator, expect } from '@playwright/test';
+import { Page, Locator, Request, Response, expect } from '@playwright/test';
 import { RIDER_TIMEOUTS } from '../../constants';
 import { getRiderConfig } from '../../utils/rider-config';
 import { waitForElementStable } from '../../helpers/wait-strategies';
@@ -93,15 +93,32 @@ export class SelectLocationPage {
     // attempt re-issues page.goto, which reloads and re-fires the stalled
     // render/fetch. Navigation is idempotent, so this only costs time on a
     // genuinely slow attempt.
+    //
+    // A JS chunk that fails to load (staging intermittently answers 502 for
+    // /_next/static/chunks/*, incl. the webpack runtime) leaves a DEAD page:
+    // the server-rendered stop list is visible but React never hydrates, so
+    // every click is ignored and the pickup never fills (seen 2026-12-01:
+    // FB_DT_001 / FB_034 / NEG_FB_003b "pickup stays empty" after 3 clicks).
+    // Treat any failed chunk during the attempt as a failed attempt too.
+    const isChunk = (u: string) => u.includes('/_next/static/');
     const MAX_NAV_ATTEMPTS = 3;
     let lastError: unknown;
     for (let attempt = 0; attempt < MAX_NAV_ATTEMPTS; attempt++) {
+      const failedChunks: string[] = [];
+      const onResponse = (res: Response) => { if (isChunk(res.url()) && res.status() >= 400) failedChunks.push(`${res.status()} ${res.url()}`); };
+      const onFailed = (req: Request) => { if (isChunk(req.url())) failedChunks.push(`failed ${req.url()}`); };
+      this.page.on('response', onResponse);
+      this.page.on('requestfailed', onFailed);
       try {
-        await this.page.goto(url, { waitUntil: 'domcontentloaded' });
+        await this.page.goto(url, { waitUntil: 'load' });
         await this.pickupInput.waitFor({ state: 'visible', timeout: RIDER_TIMEOUTS.FORM_LOAD });
+        if (failedChunks.length) throw new Error(`App JS failed to load (page not hydrated): ${failedChunks.join(', ')}`);
         return;
       } catch (err) {
         lastError = err;
+      } finally {
+        this.page.off('response', onResponse);
+        this.page.off('requestfailed', onFailed);
       }
     }
     throw lastError;
