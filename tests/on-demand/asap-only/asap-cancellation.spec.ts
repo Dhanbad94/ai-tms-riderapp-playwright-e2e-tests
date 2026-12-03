@@ -3,7 +3,7 @@ import { getOrgConfig, canCreateRides, canRunCancelSmoke, getRiderConfig } from 
 import { RIDER_TAGS, RIDER_TIMEOUTS } from '../../../constants';
 import { SelectLocationPage } from '../../../pages/rider/SelectLocationPage';
 import { GuestFormSection } from '../../../pages/rider/GuestFormSection';
-import { CANCEL_REASONS } from '../../../pages/rider/CancellationDialog';
+import { CancellationDialog } from '../../../pages/rider/CancellationDialog';
 
 const org = getOrgConfig('asapOnly');
 const config = getRiderConfig();
@@ -33,6 +33,17 @@ async function submitAndOpenCancelDialog(page: import('@playwright/test').Page):
   await page.getByText(/Cancel Ride/i).click();
   // Wait for dialog heading instead of hardcoded sleep
   await page.getByText('Reason for Cancelation?').waitFor({ state: 'visible', timeout: RIDER_TIMEOUTS.FORM_LOAD });
+}
+
+/**
+ * Book a ride and open the cancel dialog for a test about one specific reason.
+ * Reasons are org configuration: if this org has `reason` switched off, the
+ * ride just booked is cancelled with another reason (nothing left open) and
+ * the test is skipped rather than failing.
+ */
+async function openDialogForReason(page: import('@playwright/test').Page, dialog: CancellationDialog, reason: string): Promise<void> {
+  await submitAndOpenCancelDialog(page);
+  test.skip(await dialog.cancelIfReasonDisabled(reason), `"${reason}" is switched off in this org's cancellation settings`);
 }
 
 test.describe(`ASAP Only — Cancel Ride ${RIDER_TAGS.ASAP} ${RIDER_TAGS.CREATES_RIDE} ${RIDER_TAGS.REGRESSION}`, () => {
@@ -70,12 +81,14 @@ test.describe(`ASAP Only — Cancel Ride ${RIDER_TAGS.ASAP} ${RIDER_TAGS.CREATES
     await expect(cancellationDialog.heading).toBeVisible();
   });
 
-  test('CANCEL_005: Verify that the cancellation dialog lists all five cancellation reasons', async ({ page, cancellationDialog }) => {
+  test('CANCEL_005: Verify that the cancellation dialog lists exactly the reasons enabled in the org settings, in order', async ({ page, cancellationDialog }) => {
     await submitAndOpenCancelDialog(page);
     await cancellationDialog.waitForDialog();
-    for (const reason of CANCEL_REASONS) {
-      await expect(page.getByText(reason, { exact: true }).first()).toBeVisible();
-    }
+    // Reasons are org config (operators toggle and add them), so the contract
+    // is "the dialog shows the enabled reasons, in config order, nothing else".
+    const expected = (await cancellationDialog.getConfiguredReasons()).map((r) => r.text);
+    expect(expected.length, 'org has no enabled cancellation reasons').toBeGreaterThan(0);
+    expect(await cancellationDialog.getAllReasonTexts()).toEqual(expected);
   });
 
   test('CANCEL_006: Verify that the cancellation dialog shows Back and Cancel Ride buttons', async ({ page, cancellationDialog }) => {
@@ -102,60 +115,55 @@ test.describe(`ASAP Only — Cancel Ride ${RIDER_TAGS.ASAP} ${RIDER_TAGS.CREATES
   // ── C. Each Reason — Select, Enable, Cancel ──────────────────────────
 
   test('CANCEL_009: Verify that selecting "Ride request was not accepted" enables the Cancel Ride button', async ({ page, cancellationDialog }) => {
-    await submitAndOpenCancelDialog(page);
-    await cancellationDialog.waitForDialog();
+    await openDialogForReason(page, cancellationDialog, 'Ride request was not accepted');
     await cancellationDialog.selectReason('Ride request was not accepted');
     await expect(cancellationDialog.cancelRideButton).toBeEnabled();
   });
 
   test('CANCEL_010: Verify that a ride can be canceled with the reason "Ride request was not accepted"', async ({ page, cancellationDialog }) => {
-    await submitAndOpenCancelDialog(page);
+    await openDialogForReason(page, cancellationDialog, 'Ride request was not accepted');
     await cancellationDialog.cancelWithReason('Ride request was not accepted');
     await expect(page.getByText("Ride Canceled Successfully!")).toBeVisible({ timeout: 15_000 });
   });
 
   test('CANCEL_011: Verify that selecting "Wait time was too long" enables the Cancel Ride button', async ({ page, cancellationDialog }) => {
-    await submitAndOpenCancelDialog(page);
-    await cancellationDialog.waitForDialog();
+    await openDialogForReason(page, cancellationDialog, 'Wait time was too long');
     await cancellationDialog.selectReason('Wait time was too long');
     await expect(cancellationDialog.cancelRideButton).toBeEnabled();
   });
 
   test('CANCEL_012: Verify that a ride can be canceled with the reason "Wait time was too long"', async ({ page, cancellationDialog }) => {
-    await submitAndOpenCancelDialog(page);
+    await openDialogForReason(page, cancellationDialog, 'Wait time was too long');
     await cancellationDialog.cancelWithReason('Wait time was too long');
     await expect(page.getByText("Ride Canceled Successfully!")).toBeVisible({ timeout: 15_000 });
   });
 
   test('CANCEL_013: Verify that selecting "Change in travel plans" enables the Cancel Ride button', async ({ page, cancellationDialog }) => {
-    await submitAndOpenCancelDialog(page);
-    await cancellationDialog.waitForDialog();
+    await openDialogForReason(page, cancellationDialog, 'Change in travel plans');
     await cancellationDialog.selectReason('Change in travel plans');
     await expect(cancellationDialog.cancelRideButton).toBeEnabled();
   });
 
   test('@sanity CANCEL_014: Verify that a ride can be canceled with the reason "Change in travel plans"', async ({ page, cancellationDialog }) => {
-    await submitAndOpenCancelDialog(page);
+    await openDialogForReason(page, cancellationDialog, 'Change in travel plans');
     await cancellationDialog.cancelWithReason('Change in travel plans');
     await expect(page.getByText("Ride Canceled Successfully!")).toBeVisible({ timeout: 15_000 });
   });
 
   test('CANCEL_015: Verify that selecting "Found alternative ride" enables the Cancel Ride button', async ({ page, cancellationDialog }) => {
-    await submitAndOpenCancelDialog(page);
-    await cancellationDialog.waitForDialog();
+    await openDialogForReason(page, cancellationDialog, 'Found alternative ride');
     await cancellationDialog.selectReason('Found alternative ride');
     await expect(cancellationDialog.cancelRideButton).toBeEnabled();
   });
 
   test('CANCEL_016: Verify that a ride can be canceled with the reason "Found alternative ride"', async ({ page, cancellationDialog }) => {
-    await submitAndOpenCancelDialog(page);
+    await openDialogForReason(page, cancellationDialog, 'Found alternative ride');
     await cancellationDialog.cancelWithReason('Found alternative ride');
     await expect(page.getByText("Ride Canceled Successfully!")).toBeVisible({ timeout: 15_000 });
   });
 
   test('CANCEL_017: Verify that selecting "App or technical issue" requires details before canceling', async ({ page, cancellationDialog }) => {
-    await submitAndOpenCancelDialog(page);
-    await cancellationDialog.waitForDialog();
+    await openDialogForReason(page, cancellationDialog, 'App or technical issue');
     await cancellationDialog.selectReason('App or technical issue');
     // This reason requires a textarea ("Please share details")
     expect(await cancellationDialog.isTextareaVisible()).toBe(true);
@@ -164,15 +172,14 @@ test.describe(`ASAP Only — Cancel Ride ${RIDER_TAGS.ASAP} ${RIDER_TAGS.CREATES
   });
 
   test('CANCEL_018: Verify that adding details for "App or technical issue" enables the Cancel Ride button', async ({ page, cancellationDialog }) => {
-    await submitAndOpenCancelDialog(page);
-    await cancellationDialog.waitForDialog();
+    await openDialogForReason(page, cancellationDialog, 'App or technical issue');
     await cancellationDialog.selectReason('App or technical issue');
     await cancellationDialog.fillDetails('App crashed during booking');
     await expect(cancellationDialog.cancelRideButton).toBeEnabled();
   });
 
   test('CANCEL_019: Verify that a ride can be canceled with "App or technical issue" and details provided', async ({ page, cancellationDialog }) => {
-    await submitAndOpenCancelDialog(page);
+    await openDialogForReason(page, cancellationDialog, 'App or technical issue');
     await cancellationDialog.cancelWithReason('App or technical issue', 'App crashed during booking');
     await expect(page.getByText("Ride Canceled Successfully!")).toBeVisible({ timeout: 15_000 });
   });
