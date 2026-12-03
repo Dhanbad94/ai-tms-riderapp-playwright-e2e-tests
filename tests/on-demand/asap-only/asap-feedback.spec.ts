@@ -4,6 +4,7 @@ import { RIDER_TAGS, RIDER_TIMEOUTS } from '../../../constants';
 import { SelectLocationPage } from '../../../pages/rider/SelectLocationPage';
 import { GuestFormSection } from '../../../pages/rider/GuestFormSection';
 import { CancellationDialog } from '../../../pages/rider/CancellationDialog';
+import { ConfirmationPage } from '../../../pages/rider/ConfirmationPage';
 
 const org = getOrgConfig('asapOnly');
 const config = getRiderConfig();
@@ -25,7 +26,7 @@ async function submitCancelAndOpenFeedback(page: import('@playwright/test').Page
   if (await closeBtn.isVisible({ timeout: 2_000 }).catch(() => false)) await closeBtn.click();
   await page.getByRole("heading").first().waitFor({ state: "visible", timeout: 15_000 });
 
-  await page.getByText(/Cancel Ride/i).click();
+  await new ConfirmationPage(page).clickCancelRide();
   await cd.cancelWithReason('Change in travel plans');
   await page.getByText('Ride Canceled Successfully!').waitFor({ state: 'visible', timeout: 15_000 });
 

@@ -165,8 +165,27 @@ export class ConfirmationPage {
   }
 
   /** Click "Cancel Ride" link to open the cancellation dialog */
+  /**
+   * Click "Cancel Ride" and wait until the "Reason for Cancelation?" dialog
+   * opens. In about 1 in 12 staging runs the first click lands while the
+   * tracking page is still hydrating and is swallowed, so the dialog never
+   * opens (CANCEL_003/007/012 flaked this way on 2026-12-03). Wait for the
+   * link, then click and give the dialog a few seconds, and click again
+   * (up to 3 times) only if it is still closed, so a slow dialog is never
+   * double-clicked into the dialog's own "Cancel Ride" submit button.
+   */
   async clickCancelRide() {
-    await this.cancelRideLink.click();
+    const dialogHeading = this.page.getByText('Reason for Cancelation?');
+    await expect(this.cancelRideLink).toBeVisible({ timeout: RIDER_TIMEOUTS.FORM_LOAD });
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      if (await dialogHeading.isVisible()) return;
+      await this.cancelRideLink.click();
+      const opened = await dialogHeading
+        .waitFor({ state: 'visible', timeout: 5_000 })
+        .then(() => true, () => false);
+      if (opened) return;
+    }
+    await expect(dialogHeading, 'Cancel Ride dialog did not open after 3 clicks').toBeVisible({ timeout: 5_000 });
   }
 
   /** Click "Provide Feedback" link to open the feedback modal */

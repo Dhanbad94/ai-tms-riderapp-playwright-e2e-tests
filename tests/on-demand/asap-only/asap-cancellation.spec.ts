@@ -4,6 +4,7 @@ import { RIDER_TAGS, RIDER_TIMEOUTS } from '../../../constants';
 import { SelectLocationPage } from '../../../pages/rider/SelectLocationPage';
 import { GuestFormSection } from '../../../pages/rider/GuestFormSection';
 import { CancellationDialog } from '../../../pages/rider/CancellationDialog';
+import { ConfirmationPage } from '../../../pages/rider/ConfirmationPage';
 
 const org = getOrgConfig('asapOnly');
 const config = getRiderConfig();
@@ -30,9 +31,8 @@ async function submitRideAndWait(page: import('@playwright/test').Page): Promise
 /** Submit ride → open cancel dialog */
 async function submitAndOpenCancelDialog(page: import('@playwright/test').Page): Promise<void> {
   await submitRideAndWait(page);
-  await page.getByText(/Cancel Ride/i).click();
-  // Wait for dialog heading instead of hardcoded sleep
-  await page.getByText('Reason for Cancelation?').waitFor({ state: 'visible', timeout: RIDER_TIMEOUTS.FORM_LOAD });
+  // Clicks Cancel Ride and retries if the first click is swallowed while the page hydrates
+  await new ConfirmationPage(page).clickCancelRide();
 }
 
 /**
