@@ -145,10 +145,31 @@ jobs:
           KEY_OUTCOME: ${{ steps.rw_key.outcome }}
           TOKEN_OUTCOME: ${{ steps.rw_token.outcome }}
           BRANCH: ${{ steps.secrets.outputs.rider_web_branch }}
+        # Judge access by the checkout itself, not the step outcome. Rider-Web's
+        # deployed branches contain a submodule gitlink with no .gitmodules URL
+        # (protomaps/tiles-pipeline/basemaps), so actions/checkout fetches and
+        # checks out the code fine but then fails in its own credential cleanup
+        # (`git submodule foreach ...`), marking the step failed (run 47056446838).
+        # Because that cleanup never finished, scrub the credentials here too,
+        # before the agent runs: the SSH command / auth header in the local git
+        # config, and the key file actions/checkout wrote under $RUNNER_TEMP.
         run: |
-          if [ "$KEY_OUTCOME" = "success" ] || [ "$TOKEN_OUTCOME" = "success" ]; then
+          has=false
+          if [ -d rider-web/.git ]; then
+            ssh_cmd=$(git -C rider-web config --local --get core.sshCommand || true)
+            key_file=$(printf '%s' "$ssh_cmd" | sed -nE 's/.*-i "?([^" ]+)"?.*/\1/p')
+            known_hosts=$(printf '%s' "$ssh_cmd" | sed -nE 's/.*UserKnownHostsFile="?([^" ]+)"?.*/\1/p')
+            git -C rider-web config --local --unset-all core.sshCommand || true
+            git -C rider-web config --local --unset-all 'http.https://github.com/.extraheader' || true
+            case "$key_file" in "$RUNNER_TEMP"/*) rm -f "$key_file" ;; esac
+            case "$known_hosts" in "$RUNNER_TEMP"/*) rm -f "$known_hosts" ;; esac
+            head=$(git -C rider-web rev-parse --verify -q HEAD || true)
+            want=$(git -C rider-web rev-parse --verify -q "refs/remotes/origin/$BRANCH" || true)
+            if [ -n "$head" ] && [ "$head" = "$want" ]; then has=true; fi
+          fi
+          if [ "$has" = "true" ]; then
             echo "has_rider_web=true" >> "$GITHUB_OUTPUT"
-            echo "Rider-Web $BRANCH checked out via $AUTH."
+            echo "Rider-Web $BRANCH checked out via $AUTH at $head (checkout step outcome: key=$KEY_OUTCOME token=$TOKEN_OUTCOME)."
           else
             echo "has_rider_web=false" >> "$GITHUB_OUTPUT"
             if [ "$AUTH" != "none" ]; then
