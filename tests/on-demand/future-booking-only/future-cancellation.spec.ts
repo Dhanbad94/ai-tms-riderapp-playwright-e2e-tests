@@ -4,19 +4,15 @@ import { RIDER_TAGS, RIDER_TIMEOUTS } from '../../../constants';
 import { SelectLocationPage } from '../../../pages/rider/SelectLocationPage';
 import { DateTimePicker } from '../../../pages/rider/DateTimePicker';
 import { FutureGuestFormSection } from '../../../pages/rider/FutureGuestFormSection';
-import { CANCEL_REASONS } from '../../../pages/rider/CancellationDialog';
 
 /**
  * Future Booking — Cancellation.
  *
- * NOTE on cancellation reasons: CancellationDialog.ts documents 5 fixed
- * reasons verified against staging ODASAP ("Ride request was not accepted",
- * "Wait time was too long", …). Whether the same 5 apply to a Future Booking
- * org is asserted directly by FB_033 below rather than assumed — all other
- * reason-specific tests still select by index (selectReasonByIndex), so they
- * stay correct even if FB_033 ever reveals the label set has diverged; only
- * FB_033's own failure (and the descriptive test titles) would need
- * revisiting in that case.
+ * NOTE on cancellation reasons: they are org configuration, not fixed app
+ * text (see CancellationDialog.ts). FB_033 checks the dialog against the
+ * org's enabled reasons. The reason-specific tests select by text, not by
+ * position (positions shift when a reason is toggled or added), and skip
+ * after cleaning up their ride if the org has that reason switched off.
  */
 const rc = getRiderConfig();
 const org = rc.orgs.futureBookingOnly;
@@ -97,70 +93,63 @@ test.describe(`Future Booking — Cancellation ${RIDER_TAGS.FUTURE} ${RIDER_TAGS
     await expect(confirmationPage.cancelRideLink).toBeVisible();
   });
 
-  // ── All 5 Reasons — Coverage Parity With ASAP ────────────────────────
+  // ── Reasons follow the org's cancellation settings ───────────────────
 
   /**
-   * Verify that Future Booking's cancellation dialog lists the same 5 reasons
-   * as ASAP's (CANCEL_REASONS), in the same order, as its first 5 entries.
-   *
-   * KNOWN APP QUIRK (live-confirmed on staging/ODFB): the dialog currently
-   * renders a 6th, duplicate "Wait time was too long" entry after the 5
-   * canonical reasons — ASAP's dialog does not have this extra entry. This
-   * assertion intentionally checks only the first 5 (the documented
-   * contract) rather than exact-length equality, so it doesn't hard-fail on
-   * that incidental duplicate render and will keep passing unchanged if/when
-   * that duplicate is removed. Flagged to the team as a product bug — worth a
-   * ticket — since a duplicate radio one could `force`-click without any
-   * functional difference from the real one is confusing UI, even though it
-   * doesn't block cancellation.
+   * Verify that the dialog lists exactly the reasons this org has enabled, in
+   * config order. Reasons are org configuration (Rider-Web Cancelation.js
+   * renders settings.cancellation_reasons filtered to `enabled`), so a fixed
+   * list of five is not a valid contract: operators switch reasons off and
+   * add new ones (prod ODASAP gained "Other" on 2026-12-03).
    */
-  test('FB_033: Verify that the cancellation dialog lists the five standard reasons in the expected order', async ({ page, confirmationPage, cancellationDialog }) => {
+  test('FB_033: Verify that the cancellation dialog lists exactly the reasons enabled in the org settings, in order', async ({ page, confirmationPage, cancellationDialog }) => {
     await submitFutureRideAndGetCode(page);
     await confirmationPage.clickCancelRide();
     await cancellationDialog.waitForDialog();
-    const reasons = await cancellationDialog.getAllReasonTexts();
-    expect(reasons.slice(0, CANCEL_REASONS.length)).toEqual([...CANCEL_REASONS]);
+    const expected = (await cancellationDialog.getConfiguredReasons()).map((r) => r.text);
+    expect(expected.length, 'org has no enabled cancellation reasons').toBeGreaterThan(0);
+    expect(await cancellationDialog.getAllReasonTexts()).toEqual(expected);
   });
 
-  /** Verify that cancelling with "Wait time was too long" (reason index 1) succeeds. */
+  /** Verify that cancelling with "Wait time was too long" succeeds. */
   test('FB_034: Verify that cancelling with "Wait time was too long" succeeds', async ({ page, confirmationPage, cancellationDialog }) => {
     await submitFutureRideAndGetCode(page);
     await confirmationPage.clickCancelRide();
-    await cancellationDialog.waitForDialog();
-    await cancellationDialog.selectReasonByIndex(1);
+    test.skip(await cancellationDialog.cancelIfReasonDisabled('Wait time was too long'), '"Wait time was too long" is switched off in this org\'s cancellation settings');
+    await cancellationDialog.selectReason('Wait time was too long');
     await expect(cancellationDialog.cancelRideButton).toBeEnabled();
     await cancellationDialog.submitCancel();
     await confirmationPage.verifyRideCanceledScreen();
   });
 
-  /** Verify that cancelling with "Change in travel plans" (reason index 2) succeeds. */
+  /** Verify that cancelling with "Change in travel plans" succeeds. */
   test('FB_035: Verify that cancelling with "Change in travel plans" succeeds', async ({ page, confirmationPage, cancellationDialog }) => {
     await submitFutureRideAndGetCode(page);
     await confirmationPage.clickCancelRide();
-    await cancellationDialog.waitForDialog();
-    await cancellationDialog.selectReasonByIndex(2);
+    test.skip(await cancellationDialog.cancelIfReasonDisabled('Change in travel plans'), '"Change in travel plans" is switched off in this org\'s cancellation settings');
+    await cancellationDialog.selectReason('Change in travel plans');
     await expect(cancellationDialog.cancelRideButton).toBeEnabled();
     await cancellationDialog.submitCancel();
     await confirmationPage.verifyRideCanceledScreen();
   });
 
-  /** Verify that cancelling with "Found alternative ride" (reason index 3) succeeds. */
+  /** Verify that cancelling with "Found alternative ride" succeeds. */
   test('FB_036: Verify that cancelling with "Found alternative ride" succeeds', async ({ page, confirmationPage, cancellationDialog }) => {
     await submitFutureRideAndGetCode(page);
     await confirmationPage.clickCancelRide();
-    await cancellationDialog.waitForDialog();
-    await cancellationDialog.selectReasonByIndex(3);
+    test.skip(await cancellationDialog.cancelIfReasonDisabled('Found alternative ride'), '"Found alternative ride" is switched off in this org\'s cancellation settings');
+    await cancellationDialog.selectReason('Found alternative ride');
     await expect(cancellationDialog.cancelRideButton).toBeEnabled();
     await cancellationDialog.submitCancel();
     await confirmationPage.verifyRideCanceledScreen();
   });
 
-  /** Verify that "App or technical issue" (reason index 4) reveals a required details textarea and keeps submit disabled until it's filled. */
+  /** Verify that "App or technical issue" reveals a required details textarea and keeps submit disabled until it's filled. */
   test('FB_037: Verify that "App or technical issue" requires details before the submit button enables', async ({ page, confirmationPage, cancellationDialog }) => {
     await submitFutureRideAndGetCode(page);
     await confirmationPage.clickCancelRide();
-    await cancellationDialog.waitForDialog();
-    await cancellationDialog.selectReasonByIndex(4);
+    test.skip(await cancellationDialog.cancelIfReasonDisabled('App or technical issue'), '"App or technical issue" is switched off in this org\'s cancellation settings');
+    await cancellationDialog.selectReason('App or technical issue');
     expect(await cancellationDialog.isTextareaVisible()).toBe(true);
     await expect(cancellationDialog.cancelRideButton).toBeDisabled();
     await cancellationDialog.fillDetails('Automated Future Booking test cancellation — app issue');
@@ -171,8 +160,8 @@ test.describe(`Future Booking — Cancellation ${RIDER_TAGS.FUTURE} ${RIDER_TAGS
   test('FB_038: Verify that cancelling with "App or technical issue" plus details succeeds', async ({ page, confirmationPage, cancellationDialog }) => {
     await submitFutureRideAndGetCode(page);
     await confirmationPage.clickCancelRide();
-    await cancellationDialog.waitForDialog();
-    await cancellationDialog.selectReasonByIndex(4);
+    test.skip(await cancellationDialog.cancelIfReasonDisabled('App or technical issue'), '"App or technical issue" is switched off in this org\'s cancellation settings');
+    await cancellationDialog.selectReason('App or technical issue');
     await cancellationDialog.fillDetails('Automated Future Booking test cancellation — app issue');
     await cancellationDialog.submitCancel();
     await confirmationPage.verifyRideCanceledScreen();

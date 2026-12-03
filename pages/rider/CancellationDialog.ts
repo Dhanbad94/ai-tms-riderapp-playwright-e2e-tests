@@ -4,15 +4,17 @@ import { RIDER_TIMEOUTS } from '../../constants';
 /**
  * Page Object for the Cancel Ride bottom modal dialog.
  *
- * Staging ODASAP has 5 fixed cancellation reasons (no "Other" textarea):
- *   1. "Ride request was not accepted"
- *   2. "Wait time was too long"
- *   3. "Change in travel plans"
- *   4. "Found alternative ride"
- *   5. "App or technical issue"
+ * The reasons are ORG CONFIGURATION, not fixed app text: the dialog renders
+ * `org_data.settings.cancellation_reasons` filtered to `enabled`, in config
+ * order (Rider-Web Cancelation.js). Operators can switch some reasons off
+ * (e.g. "Found alternative ride" was off on prod ODASAP until 2026-12-03) and
+ * add others (prod ODASAP gained "Other" on 2026-12-03). Tests that care
+ * about the list should compare against getConfiguredReasons(), and tests
+ * for one specific reason should use cancelIfReasonDisabled() to skip
+ * cleanly when the org has switched it off.
  */
 
-/** All available cancellation reasons on staging */
+/** The platform's five default reasons (what a fresh org shows). Not a contract for every org. */
 export const CANCEL_REASONS = [
   'Ride request was not accepted',
   'Wait time was too long',
@@ -22,6 +24,12 @@ export const CANCEL_REASONS = [
 ] as const;
 
 export type CancelReason = typeof CANCEL_REASONS[number];
+
+/** One enabled reason from the org's cancellation settings. */
+export interface ConfiguredReason {
+  text: string;
+  provideDetails: boolean;
+}
 
 /** Reasons that require a textarea entry before submit is enabled */
 export const REASONS_WITH_TEXTAREA: CancelReason[] = ['App or technical issue'];
@@ -82,7 +90,7 @@ export class CancellationDialog {
   }
 
   /** Select a cancellation reason by its label text */
-  async selectReason(reason: CancelReason) {
+  async selectReason(reason: string) {
     // Click the label that contains the reason text
     const label = this.page.locator('label').filter({ hasText: reason }).first();
     await label.click({ timeout: 5_000 });
@@ -99,6 +107,52 @@ export class CancellationDialog {
    */
   async selectReasonByIndex(index: number) {
     await this.reasonLabels.nth(index).click({ force: true });
+  }
+
+  /**
+   * The reasons this org has enabled, in the order the dialog renders them.
+   * Reads the same source the app does: org_data from sessionStorage first,
+   * then localStorage (Rider-Web utils/orgDataStorage getOrgData), then
+   * settings.cancellation_reasons (a JSON string) filtered to `enabled`.
+   */
+  async getConfiguredReasons(): Promise<ConfiguredReason[]> {
+    return await this.page.evaluate(() => {
+      const raw = sessionStorage.getItem('org_data') || localStorage.getItem('org_data');
+      if (!raw) return [];
+      const setting = JSON.parse(raw)?.settings?.cancellation_reasons;
+      if (!setting) return [];
+      const list: Array<{ text: string; enabled: boolean; provideDetails?: boolean }> =
+        typeof setting === 'string' ? JSON.parse(setting) : setting;
+      return list
+        .filter((r) => r.enabled)
+        .map((r) => ({ text: r.text, provideDetails: !!r.provideDetails }));
+    });
+  }
+
+  /** Whether this org has the given reason switched on. */
+  async isReasonEnabled(reason: string): Promise<boolean> {
+    return (await this.getConfiguredReasons()).some((r) => r.text === reason);
+  }
+
+  /**
+   * For tests about one specific reason. If the org has switched `reason`
+   * off, cancel the ride the test just booked with another enabled reason
+   * (so a skip never leaves a live ride behind, which matters on production)
+   * and return true so the caller can test.skip(). Returns false otherwise.
+   * Call with the dialog open.
+   */
+  async cancelIfReasonDisabled(reason: string): Promise<boolean> {
+    await this.waitForDialog();
+    const enabled = await this.getConfiguredReasons();
+    const fallback = enabled.find((r) => !r.provideDetails) ?? enabled[0];
+    if (!fallback || enabled.some((r) => r.text === reason)) return false;
+    await this.selectReason(fallback.text);
+    if (fallback.provideDetails || await this.isTextareaVisible()) {
+      await this.fillDetails('Automated test cleanup');
+    }
+    await this.submitCancel();
+    await expect(this.page.getByText('Ride Canceled Successfully!')).toBeVisible({ timeout: 15_000 });
+    return true;
   }
 
   /** Get all visible reason label texts */
@@ -132,12 +186,12 @@ export class CancellationDialog {
   }
 
   /** Full cancel flow: select reason, fill textarea if needed, and submit */
-  async cancelWithReason(reason: CancelReason, customText?: string) {
+  async cancelWithReason(reason: string, customText?: string) {
     await this.waitForDialog();
     await this.selectReason(reason);
 
     // If this reason requires a textarea, fill it
-    if (REASONS_WITH_TEXTAREA.includes(reason) || await this.isTextareaVisible()) {
+    if ((REASONS_WITH_TEXTAREA as string[]).includes(reason) || await this.isTextareaVisible()) {
       await this.fillDetails(customText || 'Automated test cancellation');
     }
 
