@@ -44,7 +44,7 @@ const riderConfig = getRiderConfig();
  * future-booking-only/) so ride-creating Future Booking specs are serialized
  * the same way ASAP's are.
  */
-const CREATES_RIDE_FILES = /(asap|future)-(confirmation|feedback|cancellation|e2e|dispatch-lifecycle|have-a-booking-flight|rider-details-verification|tracking-actions)\.spec\.ts$/;
+const CREATES_RIDE_FILES = /(asap|future)-(confirmation|feedback|cancellation|e2e|dispatch-lifecycle|have-a-booking-flight|my-bookings|rider-details-verification|tracking-actions)\.spec\.ts$/;
 
 export default defineConfig({
   testDir: "./tests/on-demand",
