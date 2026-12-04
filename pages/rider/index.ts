@@ -7,3 +7,6 @@ export { FeedbackModal } from './FeedbackModal';
 export { DateTimePicker } from './DateTimePicker';
 export { FutureGuestFormSection } from './FutureGuestFormSection';
 export { SignInPage } from './SignInPage';
+export { HomePage } from './HomePage';
+export { AppShell } from './AppShell';
+export { MyBookingsPage } from './MyBookingsPage';

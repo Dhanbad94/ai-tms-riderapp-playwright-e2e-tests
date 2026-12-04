@@ -20,7 +20,7 @@ meta:
   app_repo: https://github.com/TrackMyShuttle/Rider-Web
   app_stack: Next.js (tms-rider-webapp-next)
   app_branches: { staging: staging-ecs, preproduction: preprod-ecs, production: prod-ecs }   # main is stale
-  last_updated: 2026-11-26
+  last_updated: 2026-12-04
   environments:
     staging:        { ride: https://rider-staging.trackmyshuttle.com, api: https://riderapi-staging.trackmyshuttle.com, creates_rides: true }
     preproduction:  { ride: https://rider-preprod.trackmyshuttle.com, api: https://riderapi-preprod.trackmyshuttle.com, creates_rides: true }  # own database since 2026-11
@@ -48,6 +48,9 @@ page_objects:
   CancellationDialog:     src/components/common/cancelation
   FeedbackModal:          src/components/web/feedback
   SignInPage:             src/components/web/signIn, src/components/web/otp
+  HomePage:               src/components/web/home
+  AppShell:               src/components/common/networkBanner, pages/_app.js (404, Terms/Privacy links)
+  MyBookingsPage:         src/components/web/myTrip                # flightAuthBypass branch (/bookings via Flight lookup)
 
 # ---------------------------------------------------------------------------
 # Features
@@ -253,6 +256,17 @@ features:
     tests: [tests/on-demand/future-booking-only/future-rider-details-verification.spec.ts]
     tags: ["@future", "@sanity"]
 
+  - id: future-my-bookings
+    title: Future Booking — My Bookings (/bookings via Flight lookup)
+    mode: future
+    org: ODFB
+    urls: ["/bookings"]
+    app_code: [src/components/web/myTrip, src/components/web/signIn]
+    page_objects: [MyBookingsPage, SignInPage, SelectLocationPage, DateTimePicker, FutureGuestFormSection, ConfirmationPage, CancellationDialog]
+    tests: [tests/on-demand/future-booking-only/future-my-bookings.spec.ts]
+    tags: ["@future", "@creates-ride", "@regression", "@sanity", "@negative"]
+    note: Each test books + looks up its own ride and cancels it in fixture teardown. /past-trip, /profile, /edit-profile are hard-coded mock-ups with no entry point — not tested.
+
   # ===== Cross-cutting =====
   - id: have-a-booking
     title: Have a Booking — phone lookup / sign-in + flight entry
@@ -276,3 +290,25 @@ features:
     tests: [tests/on-demand/platform/env-config-guard.spec.ts]
     tags: ["@ui-only", "@safe", "@sanity", "@regression", "@prod", "@smoke"]
     note: Read-only guard asserting each env's live runtimeConfig matches it.
+
+  - id: org-switch-welcome
+    title: Platform — org welcome "Request shuttle" routes to the URL's org
+    mode: platform
+    org: ODASAP, ODFB
+    urls: ["/a/<trackingId>"]
+    app_code: [src/components/web/welcome]
+    page_objects: []
+    tests: [tests/on-demand/platform/org-switch-welcome.spec.ts]
+    tags: ["@ui-only", "@safe", "@prod", "@regression"]
+    note: ORGSW_001-003 are test.fail() for Bug Room 7b4ab721; delete those lines when they turn red.
+
+  - id: app-entry-points
+    title: Platform — home page, dead links/404, network banner, Terms/Privacy, /bookings guard
+    mode: platform
+    org: ODASAP
+    urls: ["/", "/a/<unknown>", "/a/<unknown>/location", "/j/<unknown>/s", "/bookings", "/sign-in"]
+    app_code: [src/components/web/home, src/components/common/networkBanner, src/components/web/myTrip, pages/_app.js, "pages/a/[orgId]/location.js", "pages/j/[rideCode]/s.js"]
+    page_objects: [HomePage, AppShell, SignInPage]
+    tests: [tests/on-demand/platform/app-entry-points.spec.ts]
+    tags: ["@ui-only", "@safe", "@prod", "@regression", "@smoke", "@negative"]
+    note: NEG_LINK_003 (unknown org location page) and NEG_LINK_004 (unknown ride code) are test.fail() known bugs.

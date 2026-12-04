@@ -9,6 +9,9 @@ import { FeedbackModal } from '../pages/rider/FeedbackModal';
 import { DateTimePicker } from '../pages/rider/DateTimePicker';
 import { FutureGuestFormSection } from '../pages/rider/FutureGuestFormSection';
 import { SignInPage } from '../pages/rider/SignInPage';
+import { HomePage } from '../pages/rider/HomePage';
+import { AppShell } from '../pages/rider/AppShell';
+import { MyBookingsPage } from '../pages/rider/MyBookingsPage';
 import { RIDER_TAGS } from '../constants';
 
 /**
@@ -36,6 +39,12 @@ export interface TMSFixtures {
   futureGuestFormSection: FutureGuestFormSection;
   /** "Have a booking?" phone/flight lookup page (/sign-in). */
   signInPage: SignInPage;
+  /** Root page "/" — tracking-code entry. */
+  homePage: HomePage;
+  /** App-wide UI: network banner, 404 page, Terms/Privacy links. */
+  appShell: AppShell;
+  /** Bookings list (/bookings) reached through the Flight lookup. */
+  myBookingsPage: MyBookingsPage;
   /** Auto fixture: blocks MapTiler unless the test is tagged @map (or RENDER_MAPS=1). */
   blockMapTiles: void;
 }
@@ -78,6 +87,15 @@ export const test = base.extend<TMSFixtures>({
   },
   signInPage: async ({ page }, use) => {
     await use(new SignInPage(page));
+  },
+  homePage: async ({ page }, use) => {
+    await use(new HomePage(page));
+  },
+  appShell: async ({ page }, use) => {
+    await use(new AppShell(page));
+  },
+  myBookingsPage: async ({ page }, use) => {
+    await use(new MyBookingsPage(page));
   },
 });
 
