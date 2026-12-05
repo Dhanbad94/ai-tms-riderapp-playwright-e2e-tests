@@ -3,7 +3,7 @@ import { test as pageTest } from '../../../fixtures/test-fixtures';
 import { test as apiTest, expect } from '../../../fixtures/pick-me-api-fixtures';
 import { PICK_ME_DEVICE } from '../../../fixtures/pick-me-fixtures';
 import type { PickMeRiderClient } from '../../../utils/api/pick-me-client';
-import type { PickMeDriverClient } from '../../../utils/api/pick-me-driver-client';
+import { PICKUP_STATUS, type PickMeDriverClient } from '../../../utils/api/pick-me-driver-client';
 import { getRiderConfig } from '../../../utils/rider-config';
 import { RIDER_TAGS, RIDER_TIMEOUTS } from '../../../constants';
 import type { CancellationDialog, PickMePage } from '../../../pages/rider';
@@ -140,5 +140,48 @@ test.describe(`Pick Me — rider and driver end to end ${RIDER_TAGS.FR} ${RIDER_
     } finally {
       await cancelQueuedInApp(pickMePage, cancellationDialog, rider, driver, pickMeConfig, uid);
     }
+  });
+
+  test('@smoke PM_E2E_005: Verify the rider\'s screens through a real trip: on the way, arrived, onboard, ride completed', async ({ page, pickMePage, rider, tripDriver: driver, pickMeConfig }) => {
+    const { uid } = await requestThroughApp(page, pickMePage, pickMeConfig, rider);
+    const accepted = await driver.accept(uid);
+    expect(accepted.code, accepted.message).toBe(200);
+    await expect(pickMePage.sheetHeading('Driver Assigned')).toBeVisible({ timeout: LIVE_UPDATE });
+
+    const run = await driver.startTrip(pickMeConfig.route.id, accepted.response.trip_id as number | null, accepted.response.service_date as string | null);
+    await test.step('trip started: Driver on the way, no rider cancel', async () => {
+      await expect(pickMePage.sheetHeading('Driver on the way')).toBeVisible({ timeout: LIVE_UPDATE });
+    });
+
+    const stop = await driver.driveTo(run, pickMeConfig.onDemandStop.id);
+    await test.step('at the rider\'s stop: Driver has arrived', async () => {
+      await expect(pickMePage.sheetHeading('Driver has arrived')).toBeVisible({ timeout: LIVE_UPDATE });
+    });
+
+    await test.step('picked up: You\'re Onboard, and Cancel Ride is gone', async () => {
+      expect((await driver.markPickup(uid, PICKUP_STATUS.PICKED_UP)).code).toBe(200);
+      await expect(pickMePage.sheetHeading("You're Onboard")).toBeVisible({ timeout: LIVE_UPDATE });
+      await expect(pickMePage.cancelRideButton).toBeHidden();
+    });
+
+    await test.step('trip ended: Your Ride Has Been Completed', async () => {
+      await driver.stopProgress(run, stop, 'departed');
+      expect((await driver.endTrip(pickMeConfig.route.id)).code).toBe(200);
+      await expect(pickMePage.endTitle).toHaveText('Your Ride Has Been Completed', { timeout: LIVE_UPDATE });
+    });
+  });
+
+  test('PM_E2E_006: Verify that a rider the driver marks as no-show ends on "Driver could not find you!" with Request Again', async ({ page, pickMePage, rider, tripDriver: driver, pickMeConfig }) => {
+    const { uid } = await requestThroughApp(page, pickMePage, pickMeConfig, rider);
+    const accepted = await driver.accept(uid);
+    const run = await driver.startTrip(pickMeConfig.route.id, accepted.response.trip_id as number | null, accepted.response.service_date as string | null);
+    const stop = await driver.driveTo(run, pickMeConfig.onDemandStop.id);
+
+    expect((await driver.markPickup(uid, PICKUP_STATUS.NO_SHOW)).code).toBe(200);
+    await driver.stopProgress(run, stop, 'departed');
+
+    await expect(pickMePage.endTitle).toHaveText('Driver could not find you!', { timeout: LIVE_UPDATE });
+    await expect(pickMePage.endScreen).toContainText(`The shuttle waited at ${pickMeConfig.onDemandStop.name}`);
+    await expect(pickMePage.endRequestAgain).toBeVisible();
   });
 });
