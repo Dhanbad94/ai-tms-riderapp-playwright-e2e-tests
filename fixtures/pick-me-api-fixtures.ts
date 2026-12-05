@@ -39,6 +39,7 @@ export interface PickMeApiFixtures {
   requestBody: (overrides?: Partial<PickMeCreateBody>) => PickMeCreateBody;
   pickMeOpen: void;
   drivers: [PickMeDriverClient, PickMeDriverClient];
+  tripDriver: PickMeDriverClient;
 }
 
 export const test = base.extend<PickMeApiFixtures>({
@@ -81,6 +82,17 @@ export const test = base.extend<PickMeApiFixtures>({
     const [first, second] = api!.drivers;
     testInfo.skip(!first || !second, 'Pick Me driver tests need two driver accounts');
     await use([await PickMeDriverClient.login(request, api!, first!), await PickMeDriverClient.login(request, api!, second!)]);
+  },
+
+  // The first driver, for tests that start a trip: after the test any trip
+  // still open on the route is ended (riders left unmarked become no-show)
+  // and the shuttle is given back.
+  // Depends on `rider` so it is torn down first: the trip ends before the
+  // rider's requests are checked.
+  tripDriver: async ({ drivers: [driver], pickMeConfig, rider: _rider }, use) => {
+    await use(driver);
+    await driver.finishOpenTrip(pickMeConfig.route.id);
+    await driver.releaseShuttle();
   },
 
   requestBody: async ({ pickMeConfig }, use) => {

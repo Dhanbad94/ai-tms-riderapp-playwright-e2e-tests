@@ -340,10 +340,10 @@ features:
     title: Fixed Route Pick Me — driver answers + rider/driver end to end (Layer 3, real staging APIs and app)
     mode: fixed-route
     org: AUTOFR
-    urls: ["POST <driverapi>/driver/api/v1/login", "GET /pick-me-list/<routeId>", "POST /pick-me-action (1 accept, 2 reject, 3 to queue)", "/i/<routeCode>?stop=<id>"]
+    urls: ["POST <driverapi>/driver/api/v1/login", "GET /pick-me-list/<routeId>", "POST /pick-me-action (1 accept, 2 reject, 3 to queue)", "POST /pick-shuttle", "POST /new-start-trip", "POST /run-stop-progress", "POST /pickup-status", "POST /end-trip", "/i/<routeCode>?stop=<id>"]
     app_code: [tms-driver@route_pick_me controllers/driver/fixroute_action.js, services/driverService.js (respondPickMe), Rider-Web src/components/web/FR/PickMe]
     api_client: utils/api/pick-me-driver-client.ts
     fixtures: fixtures/pick-me-api-fixtures.ts (drivers)
-    tests: [tests/on-demand/fixed-route-pick-me/pick-me-driver-api.spec.ts, tests/on-demand/fixed-route-pick-me/pick-me-e2e.spec.ts]
+    tests: [tests/on-demand/fixed-route-pick-me/pick-me-driver-api.spec.ts, tests/on-demand/fixed-route-pick-me/pick-me-trip-api.spec.ts, tests/on-demand/fixed-route-pick-me/pick-me-e2e.spec.ts]
     tags: ["@fr", "@pick-me", "@creates-ride", "@regression", "@smoke", "@negative"]
-    note: Drivers 9205313836 (3656) / 9205313837 (3657), automation-only (API login signs the app out). Passcodes STAGING_PICKME_DRIVER1/2_PASSCODE (.env locally via utils/local-env.ts, GitHub secrets in CI); skipped when unset. PM_DRV_008 test.fail = card af792f1b (owner key lost on move to queue); PM_E2E_004 test.fail = card fd364741 (stale driver name). Trip start / pickup / no-show / end trip not yet covered.
+    note: Drivers 9205313836 (3656) / 9205313837 (3657), automation-only (API login signs the app out). Passcodes STAGING_PICKME_DRIVER1/2_PASSCODE (.env locally via utils/local-env.ts, GitHub secrets in CI); skipped when unset. PM_DRV_008 test.fail = card af792f1b (owner key lost on move to queue); PM_E2E_004 test.fail = card fd364741 (stale driver name); PM_TRIP_API_006 test.fail = card 09d06416 (booked on an already-run trip). Trips REALLY start/end on route 2499 (tripDriver fixture ends any open trip, marks unmarked riders no-show, releases the shuttle; shuttle release answer hangs, card 70e7cfab). Trip covered by pick-me-trip-api.spec.ts + PM_E2E_005/006.

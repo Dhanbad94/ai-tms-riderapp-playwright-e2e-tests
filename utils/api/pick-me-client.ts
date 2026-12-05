@@ -32,6 +32,14 @@ export const PICK_ME_API_PATH = '/rider/api/v3';
 /** Statuses after which a request needs no cleanup. */
 export const PICK_ME_CLOSED = ['cancelled', 'rejected', 'expired'];
 
+/** Pickup states that end an accepted request (the driver served it, or the trip is over). */
+export const PICK_ME_SERVED = ['picked_up', 'no_show', 'skipped', 'trip_ended'];
+
+/** True when a request (as GET /pick-me-request returns it) needs no cleanup. */
+export function isPickMeClosed(response: Record<string, unknown>): boolean {
+  return PICK_ME_CLOSED.includes(String(response.status)) || PICK_ME_SERVED.includes(String(response.pickup_state)) || response.run_ended === true;
+}
+
 /** Body of POST /pick-me-request/ (what the app sends from the form). */
 export interface PickMeCreateBody {
   route_id: number;
@@ -171,12 +179,12 @@ export class PickMeRiderClient {
         return own.code === 200 ? own : this.read(uid, ownerKey);
       };
       const before = await readEither();
-      if (!PICK_ME_CLOSED.includes(String(before.response.status))) {
+      if (!isPickMeClosed(before.response)) {
         const own = await this.cancel(uid, { reason: 'Automation cleanup' });
         if (own.code !== 200) await this.cancel(uid, { ownerKey, reason: 'Automation cleanup' });
       }
       const after = await readEither();
-      if (!PICK_ME_CLOSED.includes(String(after.response.status))) leftOpen.push(`${uid} (${String(after.response.status ?? after.message)})`);
+      if (!isPickMeClosed(after.response)) leftOpen.push(`${uid} (${String(after.response.status ?? after.message)})`);
     }
     if (leftOpen.length) throw new Error(`Pick Me requests left open after cleanup: ${leftOpen.join(', ')}`);
   }
