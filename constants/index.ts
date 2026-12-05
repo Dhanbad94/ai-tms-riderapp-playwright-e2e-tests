@@ -80,6 +80,8 @@ export const RIDER_TIMEOUTS = {
   DATE_PICKER: 12_000,
   /** Wait for the available-dates/slots fetch to populate the picker (Future Booking) */
   SLOTS_LOAD: 10_000,
+  /** Fixed Route page: route, stops and stop card rendered (staging is slow on a cold load). */
+  FR_ROUTE_LOAD: 30_000,
 } as const;
 
 export const RIDER_PATHS = {
@@ -88,6 +90,8 @@ export const RIDER_PATHS = {
   LOCATION: (orgId: string) => `/a/${orgId}/location`,
   TRACKING: (rideCode: string) => `/j/${rideCode}/s`,
   BOOKING: (bookingId: string) => `/b/${bookingId}`,
+  /** One Fixed Route (single-route view). `?stop=<id>` selects a stop. */
+  FR_ROUTE: (routeCode: string) => `/i/${routeCode}`,
 } as const;
 
 export const RIDER_TAGS = {
@@ -96,6 +100,7 @@ export const RIDER_TAGS = {
   FUTURE: '@future',
   BOTH: '@both',
   FR: '@fr',
+  PICK_ME: '@pick-me',       // Fixed Route Pick Me (on-demand stop requests)
   // Behavior tags
   CREATES_RIDE: '@creates-ride',
   UI_ONLY: '@ui-only',

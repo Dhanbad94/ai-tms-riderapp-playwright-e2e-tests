@@ -10,3 +10,4 @@ export { SignInPage } from './SignInPage';
 export { HomePage } from './HomePage';
 export { AppShell } from './AppShell';
 export { MyBookingsPage } from './MyBookingsPage';
+export { PickMePage } from './PickMePage';

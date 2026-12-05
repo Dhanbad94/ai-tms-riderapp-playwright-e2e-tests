@@ -20,7 +20,7 @@ meta:
   app_repo: https://github.com/TrackMyShuttle/Rider-Web
   app_stack: Next.js (tms-rider-webapp-next)
   app_branches: { staging: staging-ecs, preproduction: preprod-ecs, production: prod-ecs }   # main is stale
-  last_updated: 2026-12-04
+  last_updated: 2026-12-05
   environments:
     staging:        { ride: https://rider-staging.trackmyshuttle.com, api: https://riderapi-staging.trackmyshuttle.com, creates_rides: true }
     preproduction:  { ride: https://rider-preprod.trackmyshuttle.com, api: https://riderapi-preprod.trackmyshuttle.com, creates_rides: true }  # own database since 2026-11
@@ -28,6 +28,7 @@ meta:
   orgs:
     ODASAP: { mode: asap,   note: "ASAP-only org; staging pickup stop relabeled 'Automated OD ASAP QA'" }
     ODFB:   { mode: future, note: "Future-Booking org" }
+    AUTOFR: { mode: fixed-route, note: "Fixed Route org with Pick Me on (availability any); staging only, Pick Me API not on preprod yet" }
   route_patterns:
     org_landing:  "/a/<trackingId>/location"   # booking entry for an org
     ride_status:  "/j/<rideCode>/s"            # confirmation + live tracking
@@ -47,6 +48,7 @@ page_objects:
   ConfirmationPage:       src/components/web/thankYou, src/components/web/myTrip
   CancellationDialog:     src/components/common/cancelation
   FeedbackModal:          src/components/web/feedback
+  PickMePage:             src/components/web/FR/PickMe, src/components/web/FR/FrRoute/FrRoute.js, src/components/web/map/rideCompleted
   SignInPage:             src/components/web/signIn, src/components/web/otp
   HomePage:               src/components/web/home
   AppShell:               src/components/common/networkBanner, pages/_app.js (404, Terms/Privacy links)
@@ -312,3 +314,14 @@ features:
     tests: [tests/on-demand/platform/app-entry-points.spec.ts]
     tags: ["@ui-only", "@safe", "@prod", "@regression", "@smoke", "@negative"]
     note: NEG_LINK_003 (unknown org location page) and NEG_LINK_004 (unknown ride code) are test.fail() known bugs.
+
+  - id: fr-pick-me
+    title: Fixed Route Pick Me — Request Pickup, form, status sheet, request link, cancel, endings (Layer 1, mocked Pick Me API)
+    mode: fixed-route
+    org: AUTOFR
+    urls: ["/i/<routeCode>?stop=<id>", "/i/<routeCode>?r=<ownerKey>", "/a/<orgId>"]
+    app_code: [src/components/web/FR/PickMe, src/components/web/FR/FrRoute/FrRoute.js, src/components/web/map/rideCompleted, src/components/common/cancelation, src/components/common/countryDropdown, lib/api.js]
+    page_objects: [PickMePage, CancellationDialog]
+    tests: [tests/on-demand/fixed-route-pick-me/pick-me-entry-form.spec.ts, tests/on-demand/fixed-route-pick-me/pick-me-status.spec.ts, tests/on-demand/fixed-route-pick-me/pick-me-link-cancel-end.spec.ts]
+    tags: ["@fr", "@pick-me", "@ui-only", "@safe", "@regression", "@smoke", "@negative"]
+    note: Pick Me API answered by utils/pick-me-api-mock.ts (never reaches the server); real org/route/stops from staging. Phone view (Pixel 7). Skipped where rider-config has no pickMe (preprod/prod). PM_FORM_013 is fixme (first-visit +1 phone country, finding held).

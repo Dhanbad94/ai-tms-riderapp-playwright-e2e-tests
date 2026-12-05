@@ -15,6 +15,7 @@ import type {
   OrgModeConfig,
   OnDemandMode,
   DriverApiConfig,
+  PickMeConfig,
 } from '../types';
 
 // ============================================================================
@@ -128,6 +129,23 @@ const ODFB_ORG: OrgModeConfig = {
 };
 
 // ============================================================================
+// Fixed Route Pick Me org (AUTOFR) — staging only. Ids and names verified live
+// on 2026-12-04 (all-route-details?org_id=AUTOFR); Pick Me is on with
+// availability "any". Preprod answers "Cannot GET" for the Pick Me endpoints
+// (not deployed there yet), so preprod/prod leave `pickMe` unset.
+// ============================================================================
+
+const AUTOFR_PICK_ME: PickMeConfig = {
+  orgId: 'AUTOFR',
+  timezone: 'Asia/Kolkata',
+  route: { code: 'wonHxn', id: 2499, name: 'E Block Sector 55 Market' },
+  onDemandStop: { id: 18607, name: 'Sector 57/58 Chowk' },
+  secondOnDemandStop: { id: 18610, name: 'Block C' },
+  regularStop: { id: 18606, name: 'C Block, Sector 56' },
+  otherRoute: { code: 'Eh3P1Q', id: 2500 },
+};
+
+// ============================================================================
 // Staging Configuration — FULLY CONFIGURED
 // ============================================================================
 
@@ -150,6 +168,7 @@ const STAGING: RiderEnvironmentConfig = {
     asapAndFuture: { ...PLACEHOLDER_ORG },
     fixedRoute: { ...PLACEHOLDER_ORG },
   },
+  pickMe: AUTOFR_PICK_ME,
 };
 
 // ============================================================================
@@ -311,3 +330,8 @@ export function getDriverApiConfig(): DriverApiConfig {
 }
 
 export { STAGING, PREPRODUCTION, PRODUCTION, RIDER_CONFIGS };
+
+/** Fixed Route Pick Me test data for this environment, or null where Pick Me is not deployed. */
+export function getPickMeConfig(): PickMeConfig | null {
+  return getRiderConfig().pickMe ?? null;
+}
