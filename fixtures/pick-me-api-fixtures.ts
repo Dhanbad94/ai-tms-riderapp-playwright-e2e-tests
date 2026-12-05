@@ -1,0 +1,81 @@
+import { test as base } from '@playwright/test';
+import { getPickMeConfig, getRiderConfig } from '../utils/rider-config';
+import { PickMeRiderClient, type PickMeCreateBody } from '../utils/api/pick-me-client';
+import type { PickMeConfig } from '../types';
+
+/**
+ * Fixtures for the Pick Me rider API contract specs (Layer 2). API only: no
+ * page, no browser.
+ *
+ *  - pickMeConfig: the FR org/route/stops. Skipped where Pick Me is not
+ *    deployed (getPickMeConfig() is null) or where the env may not create
+ *    requests (canCreateRides false, e.g. production).
+ *  - newRider(): a fresh guest rider (own device id, so own rider_id), the
+ *    way a new phone opens the app. Every request a rider creates is
+ *    cancelled after the test, and the test fails if one is left open.
+ *  - rider: the test's first rider (newRider() once).
+ *  - requestBody(overrides): a valid create body for the on-demand stop,
+ *    with the team's test phone (pickMeConfig.riderPhone) and a note marking
+ *    it as automation.
+ *  - pickMeOpen: checks the route takes requests right now. "Any time" still
+ *    closes once the route's trips for the day are over (reason day_over), so
+ *    a test that needs an open route is SKIPPED then (with the API's reason),
+ *    never passed.
+ *
+ * One active request per phone: every rider uses the same test phone, so a
+ * test with two riders cancels the first request before the second creates.
+ */
+export interface PickMeApiFixtures {
+  pickMeConfig: PickMeConfig;
+  newRider: () => Promise<PickMeRiderClient>;
+  rider: PickMeRiderClient;
+  requestBody: (overrides?: Partial<PickMeCreateBody>) => PickMeCreateBody;
+  pickMeOpen: void;
+}
+
+export const test = base.extend<PickMeApiFixtures>({
+  pickMeConfig: async ({}, use, testInfo) => {
+    const cfg = getPickMeConfig();
+    testInfo.skip(!cfg, 'Pick Me is not deployed on this environment (no pickMe config in rider-config.ts)');
+    testInfo.skip(!getRiderConfig().canCreateRides, 'This environment may not create real requests');
+    await use(cfg as PickMeConfig);
+  },
+
+  newRider: async ({ request, pickMeConfig }, use, testInfo) => {
+    const riders: PickMeRiderClient[] = [];
+    const { urls } = getRiderConfig();
+    await use(async () => {
+      const deviceId = `web-pw-pickme-${testInfo.testId}-${riders.length}-${Date.now().toString(36)}`;
+      const client = await PickMeRiderClient.guest(request, urls, pickMeConfig.orgId, deviceId);
+      riders.push(client);
+      return client;
+    });
+    for (const client of riders) await client.cancelEverythingCreated();
+  },
+
+  rider: async ({ newRider, pickMeOpen: _open }, use) => {
+    await use(await newRider());
+  },
+
+  pickMeOpen: async ({ request, pickMeConfig }, use, testInfo) => {
+    const answer = await PickMeRiderClient.anonymous(request, getRiderConfig().urls, pickMeConfig.orgId).availability(pickMeConfig.route.id);
+    const open = answer.code === 200 && answer.response.open === true;
+    testInfo.skip(!open, `Pick Me is closed on ${pickMeConfig.route.name} right now: ${String(answer.response.reason ?? answer.message)} ${String(answer.response.message ?? '')}`.trim());
+    await use();
+  },
+
+  requestBody: async ({ pickMeConfig }, use) => {
+    await use((overrides = {}) => ({
+      route_id: pickMeConfig.route.id,
+      stop_id: pickMeConfig.onDemandStop.id,
+      requested_capacity: 1,
+      rider_name: 'Automation Rider',
+      country_code: pickMeConfig.riderPhone.countryCode,
+      rider_phone: pickMeConfig.riderPhone.number,
+      note: 'Playwright automation - cancelled automatically',
+      ...overrides,
+    }));
+  },
+});
+
+export { expect } from '@playwright/test';

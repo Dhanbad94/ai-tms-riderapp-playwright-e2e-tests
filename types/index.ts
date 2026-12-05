@@ -94,6 +94,12 @@ export interface PickMeConfig {
   regularStop: FrStop;
   /** Another route of the same org (for the cross-route ?r= restore). */
   otherRoute: { code: string; id: number };
+  /**
+   * Phone the API contract tests (Layer 2) send real requests with. The API
+   * texts this number and allows one active request per phone, so it must be
+   * a team-owned test number, never a made-up one.
+   */
+  riderPhone: { countryCode: string; number: string };
 }
 
 /** Full rider environment configuration */
