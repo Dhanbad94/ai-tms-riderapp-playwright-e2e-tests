@@ -12,6 +12,7 @@ import { SignInPage } from '../pages/rider/SignInPage';
 import { HomePage } from '../pages/rider/HomePage';
 import { AppShell } from '../pages/rider/AppShell';
 import { MyBookingsPage } from '../pages/rider/MyBookingsPage';
+import { PickMePage } from '../pages/rider/PickMePage';
 import { RIDER_TAGS } from '../constants';
 
 /**
@@ -45,6 +46,8 @@ export interface TMSFixtures {
   appShell: AppShell;
   /** Bookings list (/bookings) reached through the Flight lookup. */
   myBookingsPage: MyBookingsPage;
+  /** Fixed Route Pick Me: Request Pickup, form, status sheet, ended screen. */
+  pickMePage: PickMePage;
   /** Auto fixture: blocks MapTiler unless the test is tagged @map (or RENDER_MAPS=1). */
   blockMapTiles: void;
 }
@@ -96,6 +99,9 @@ export const test = base.extend<TMSFixtures>({
   },
   myBookingsPage: async ({ page }, use) => {
     await use(new MyBookingsPage(page));
+  },
+  pickMePage: async ({ page }, use) => {
+    await use(new PickMePage(page));
   },
 });
 

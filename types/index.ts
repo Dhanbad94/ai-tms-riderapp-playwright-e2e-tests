@@ -71,6 +71,31 @@ export interface DriverApiConfig {
   drivers: DriverAccount[];
 }
 
+/** A stop on a Fixed Route, by id (as the route API returns it) and display name. */
+export interface FrStop {
+  id: number;
+  name: string;
+}
+
+/**
+ * Fixed Route Pick Me test data: an FR org with Pick Me switched on, one of its
+ * routes, and stops on that route. Only set on environments where the rider
+ * Pick Me API is deployed.
+ */
+export interface PickMeConfig {
+  orgId: string;
+  /** Org timezone (IANA): the app formats Pick Me clock times in it. */
+  timezone: string;
+  route: { code: string; id: number; name: string };
+  /** Two on-demand stops (rs_type 2) on `route`. */
+  onDemandStop: FrStop;
+  secondOnDemandStop: FrStop;
+  /** A regular (scheduled) stop on `route`: never offers Request Pickup. */
+  regularStop: FrStop;
+  /** Another route of the same org (for the cross-route ?r= restore). */
+  otherRoute: { code: string; id: number };
+}
+
 /** Full rider environment configuration */
 export interface RiderEnvironmentConfig {
   name: Environment;
@@ -92,4 +117,6 @@ export interface RiderEnvironmentConfig {
   /** Driver API config — only present on envs where the dispatch suite can run. */
   driverApi?: DriverApiConfig;
   orgs: Record<OnDemandMode, OrgModeConfig>;
+  /** Fixed Route Pick Me test data — only where the Pick Me API is deployed. */
+  pickMe?: PickMeConfig;
 }
