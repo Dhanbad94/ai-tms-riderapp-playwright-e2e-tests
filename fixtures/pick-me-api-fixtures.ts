@@ -1,6 +1,8 @@
 import { test as base } from '@playwright/test';
 import { getPickMeConfig, getRiderConfig } from '../utils/rider-config';
 import { PickMeRiderClient, type PickMeCreateBody } from '../utils/api/pick-me-client';
+import { PickMeDriverClient } from '../utils/api/pick-me-driver-client';
+import { loadLocalEnv } from '../utils/local-env';
 import type { PickMeConfig } from '../types';
 
 /**
@@ -22,6 +24,11 @@ import type { PickMeConfig } from '../types';
  *    a test that needs an open route is SKIPPED then (with the API's reason),
  *    never passed.
  *
+ *  - drivers: the two automation drivers, logged in through the driver API
+ *    (Layer 3). Skipped where pickMeConfig.driverApi is absent or a passcode
+ *    env var is not set. Logging in signs the driver app out on any phone
+ *    using these accounts: they are automation-only.
+ *
  * One active request per phone: every rider uses the same test phone, so a
  * test with two riders cancels the first request before the second creates.
  */
@@ -31,6 +38,7 @@ export interface PickMeApiFixtures {
   rider: PickMeRiderClient;
   requestBody: (overrides?: Partial<PickMeCreateBody>) => PickMeCreateBody;
   pickMeOpen: void;
+  drivers: [PickMeDriverClient, PickMeDriverClient];
 }
 
 export const test = base.extend<PickMeApiFixtures>({
@@ -62,6 +70,17 @@ export const test = base.extend<PickMeApiFixtures>({
     const open = answer.code === 200 && answer.response.open === true;
     testInfo.skip(!open, `Pick Me is closed on ${pickMeConfig.route.name} right now: ${String(answer.response.reason ?? answer.message)} ${String(answer.response.message ?? '')}`.trim());
     await use();
+  },
+
+  drivers: async ({ request, pickMeConfig }, use, testInfo) => {
+    loadLocalEnv();
+    const api = pickMeConfig.driverApi;
+    testInfo.skip(!api, 'No Pick Me driver accounts for this environment (pickMe.driverApi in rider-config.ts)');
+    const missing = api!.drivers.filter((d) => !process.env[d.passcodeEnv]).map((d) => d.passcodeEnv);
+    testInfo.skip(missing.length > 0, `Driver passcode not set: ${missing.join(', ')} (.env locally, secrets in CI)`);
+    const [first, second] = api!.drivers;
+    testInfo.skip(!first || !second, 'Pick Me driver tests need two driver accounts');
+    await use([await PickMeDriverClient.login(request, api!, first!), await PickMeDriverClient.login(request, api!, second!)]);
   },
 
   requestBody: async ({ pickMeConfig }, use) => {

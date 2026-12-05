@@ -29,6 +29,9 @@ import type { APIRequestContext, APIResponse } from '@playwright/test';
 
 export const PICK_ME_API_PATH = '/rider/api/v3';
 
+/** Statuses after which a request needs no cleanup. */
+export const PICK_ME_CLOSED = ['cancelled', 'rejected', 'expired'];
+
 /** Body of POST /pick-me-request/ (what the app sends from the form). */
 export interface PickMeCreateBody {
   route_id: number;
@@ -140,17 +143,40 @@ export class PickMeRiderClient {
     return this.answer(res);
   }
 
+  /** Stop tracking a request another way already closed and checked (e.g. cancelled in the app). */
+  untrack(uid: string): void {
+    const i = this.created.findIndex((c) => c.uid === uid);
+    if (i >= 0) this.created.splice(i, 1);
+  }
+
+  /** Remember a request created elsewhere (e.g. by the rider page) so cleanup closes it too. */
+  track(request: CreatedRequest): void {
+    if (!this.created.some((c) => c.uid === request.uid)) this.created.push(request);
+  }
+
   /**
-   * Cancel every request this client created and check each reads back as
-   * cancelled. Throws (listing the uids) if any is left open, so a leak fails
-   * the test loudly instead of piling up requests on the org.
+   * Close every request this client created or tracked: cancel each one that
+   * is still open and check it reads back closed (cancelled, or already
+   * rejected / expired by the driver side). Throws (listing the uids) if any
+   * is left open, so a leak fails the test loudly instead of piling up
+   * requests on the org.
    */
   async cancelEverythingCreated(): Promise<void> {
     const leftOpen: string[] = [];
     for (const { uid, ownerKey } of this.created) {
-      await this.cancel(uid, { ownerKey, reason: 'Automation cleanup' });
-      const after = await this.read(uid, ownerKey);
-      if (after.response.status !== 'cancelled') leftOpen.push(`${uid} (${String(after.response.status ?? after.message)})`);
+      // the creating session first, then the owner key (the session alone
+      // still finds a request whose key was lost on a move to the queue)
+      const readEither = async () => {
+        const own = await this.read(uid);
+        return own.code === 200 ? own : this.read(uid, ownerKey);
+      };
+      const before = await readEither();
+      if (!PICK_ME_CLOSED.includes(String(before.response.status))) {
+        const own = await this.cancel(uid, { reason: 'Automation cleanup' });
+        if (own.code !== 200) await this.cancel(uid, { ownerKey, reason: 'Automation cleanup' });
+      }
+      const after = await readEither();
+      if (!PICK_ME_CLOSED.includes(String(after.response.status))) leftOpen.push(`${uid} (${String(after.response.status ?? after.message)})`);
     }
     if (leftOpen.length) throw new Error(`Pick Me requests left open after cleanup: ${leftOpen.join(', ')}`);
   }

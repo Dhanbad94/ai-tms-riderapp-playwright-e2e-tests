@@ -100,6 +100,20 @@ export interface PickMeConfig {
    * a team-owned test number, never a made-up one.
    */
   riderPhone: { countryCode: string; number: string };
+  /**
+   * Driver API for the end-to-end tests (Layer 3): two automation drivers on
+   * the org who can serve `route`. Absent = the driver-side tests are skipped.
+   */
+  driverApi?: { baseUrl: string; basicAuth: { username: string; password: string }; drivers: PickMeDriverAccount[] };
+}
+
+/** A Pick Me test driver. The passcode is read from `passcodeEnv` (.env locally, a secret in CI). */
+export interface PickMeDriverAccount {
+  label: string;
+  phone: string;
+  isdCode: string;
+  passcodeEnv: string;
+  driverId: number;
 }
 
 /** Full rider environment configuration */
