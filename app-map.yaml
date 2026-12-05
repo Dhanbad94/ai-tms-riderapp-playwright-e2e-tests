@@ -325,3 +325,14 @@ features:
     tests: [tests/on-demand/fixed-route-pick-me/pick-me-entry-form.spec.ts, tests/on-demand/fixed-route-pick-me/pick-me-status.spec.ts, tests/on-demand/fixed-route-pick-me/pick-me-link-cancel-end.spec.ts]
     tags: ["@fr", "@pick-me", "@ui-only", "@safe", "@regression", "@smoke", "@negative"]
     note: Pick Me API answered by utils/pick-me-api-mock.ts (never reaches the server); real org/route/stops from staging. Phone view (Pixel 7). Skipped where rider-config has no pickMe (preprod/prod). PM_FORM_013 is fixme (first-visit +1 phone country, finding held).
+  - id: fr-pick-me-api
+    title: Fixed Route Pick Me — rider API contract (Layer 2, real staging API)
+    mode: fixed-route
+    org: AUTOFR
+    urls: ["POST <ride>/api/auth/guest", "GET /rider/api/v3/pick-me-availability", "POST|GET /rider/api/v3/pick-me-request[/<uid>]", "POST /rider/api/v3/pick-me-request/<uid>/cancel"]
+    app_code: [lib/api.js, lib/auth.js, pages/api/auth/guest.js]
+    api_client: utils/api/pick-me-client.ts
+    fixtures: fixtures/pick-me-api-fixtures.ts
+    tests: [tests/on-demand/fixed-route-pick-me/pick-me-rider-api.spec.ts]
+    tags: ["@fr", "@pick-me", "@creates-ride", "@regression", "@smoke", "@negative"]
+    note: Creates REAL requests on AUTOFR (rider-creates-ride project, workers 1); every request is cancelled after its test and the test fails if one stays open. One live request per phone, and the API texts it, so all riders use the team test phone (pickMe.riderPhone). Skipped when the route is closed for the day (day_over) and where rider-config has no pickMe or canCreateRides is false. Driver-side outcomes (accept, trip start, late-cancel refusal) are Layer 3.

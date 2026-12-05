@@ -143,6 +143,8 @@ const AUTOFR_PICK_ME: PickMeConfig = {
   secondOnDemandStop: { id: 18610, name: 'Block C' },
   regularStop: { id: 18606, name: 'C Block, Sector 56' },
   otherRoute: { code: 'Eh3P1Q', id: 2500 },
+  // The team's test rider number (the same one the ODASAP/ODFB orgs use).
+  riderPhone: { countryCode: '+91', number: '8676913831' },
 };
 
 // ============================================================================
