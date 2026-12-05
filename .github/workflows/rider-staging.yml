@@ -32,6 +32,10 @@ env:
   CI: true
   NODE_ENV: test
   ENV: staging
+  # Pick Me driver tests (Layer 3): passcodes of the two AUTOFR automation
+  # drivers. Unset = those tests are skipped with the reason.
+  STAGING_PICKME_DRIVER1_PASSCODE: ${{ secrets.STAGING_PICKME_DRIVER1_PASSCODE }}
+  STAGING_PICKME_DRIVER2_PASSCODE: ${{ secrets.STAGING_PICKME_DRIVER2_PASSCODE }}
 
 jobs:
   rider-tests:

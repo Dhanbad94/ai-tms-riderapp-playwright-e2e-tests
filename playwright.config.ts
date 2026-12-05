@@ -44,9 +44,9 @@ const riderConfig = getRiderConfig();
  * future-booking-only/) so ride-creating Future Booking specs are serialized
  * the same way ASAP's are.
  */
-// pick-me-rider-api: Fixed Route Pick Me API contract tests (real requests on
+// pick-me-*: Fixed Route Pick Me specs that hit the real APIs (real requests on
 // the AUTOFR test org, each cancelled after its test).
-const CREATES_RIDE_FILES = /((asap|future)-(confirmation|feedback|cancellation|e2e|dispatch-lifecycle|have-a-booking-flight|my-bookings|rider-details-verification|tracking-actions)|pick-me-rider-api)\.spec\.ts$/;
+const CREATES_RIDE_FILES = /((asap|future)-(confirmation|feedback|cancellation|e2e|dispatch-lifecycle|have-a-booking-flight|my-bookings|rider-details-verification|tracking-actions)|pick-me-(rider-api|driver-api|e2e))\.spec\.ts$/;
 
 export default defineConfig({
   testDir: "./tests/on-demand",

@@ -145,6 +145,17 @@ const AUTOFR_PICK_ME: PickMeConfig = {
   otherRoute: { code: 'Eh3P1Q', id: 2500 },
   // The team's test rider number (the same one the ODASAP/ODFB orgs use).
   riderPhone: { countryCode: '+91', number: '8676913831' },
+  // Two automation-only drivers on AUTOFR (given by the user 2026-12-05).
+  // Same gateway credential as the dispatch-lifecycle suite; passcodes come
+  // from STAGING_PICKME_DRIVER1/2_PASSCODE (.env locally, secrets in CI).
+  driverApi: {
+    baseUrl: 'https://driverapi-staging.trackmyshuttle.com/driver/api/v1',
+    basicAuth: PREPROD_PROD_BASIC_AUTH,
+    drivers: [
+      { label: 'pickme-driver-1', phone: '9205313836', isdCode: '91', passcodeEnv: 'STAGING_PICKME_DRIVER1_PASSCODE', driverId: 3656 },
+      { label: 'pickme-driver-2', phone: '9205313837', isdCode: '91', passcodeEnv: 'STAGING_PICKME_DRIVER2_PASSCODE', driverId: 3657 },
+    ],
+  },
 };
 
 // ============================================================================
