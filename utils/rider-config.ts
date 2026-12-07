@@ -17,29 +17,54 @@ import type {
   DriverApiConfig,
   PickMeConfig,
 } from '../types';
+import { loadLocalEnv } from './local-env';
 
 // ============================================================================
 // Driver API (dispatch-lifecycle suite) — preprod & production share the same
 // gateway Basic credentials and the same two test drivers. driverId is the
 // numeric id the login JWT returns (result.driver_id).
 //
-// NOTE: the Basic gateway credential is environment-specific (staging uses a
-// different key than preprod/prod), so it is pinned per-env here rather than
-// read from a shared DRIVER_API_BASIC_* env var (which was staging-scoped and
-// must not leak into preprod/prod). CI can override these two via the
-// PREPROD_DRIVER_BASIC_USER/PASS secrets if they rotate.
+// Credentials are never stored here (this repo is public). They come from the
+// environment: `.env` locally (see .env.example), repo secrets in CI.
+//   PREPROD_DRIVER_BASIC_USER / PREPROD_DRIVER_BASIC_PASS   gateway Basic auth
+//   DISPATCH_DRIVER1_PASSCODE / DISPATCH_DRIVER2_PASSCODE   drivers 5086 / 5087
+// When one is missing the driver-API tests skip and name it (see
+// dispatchLifecycleSkipReason / the Pick Me `drivers` fixture).
 // ============================================================================
 
+/** Read lazily so a local .env is loaded first and nothing is cached at import. */
 const PREPROD_PROD_BASIC_AUTH = {
-  username: process.env.PREPROD_DRIVER_BASIC_USER || 'admin',
-  password: process.env.PREPROD_DRIVER_BASIC_PASS || '12345678',
+  get username(): string {
+    loadLocalEnv();
+    return process.env.PREPROD_DRIVER_BASIC_USER ?? '';
+  },
+  get password(): string {
+    loadLocalEnv();
+    return process.env.PREPROD_DRIVER_BASIC_PASS ?? '';
+  },
 };
+
+/** The env vars holding the gateway Basic auth. */
+export const DRIVER_API_BASIC_AUTH_ENV = ['PREPROD_DRIVER_BASIC_USER', 'PREPROD_DRIVER_BASIC_PASS'] as const;
 
 /** The two shared test drivers, present on both preproduction and production. */
 const DISPATCH_TEST_DRIVERS = [
-  { label: 'assigner', phone: '8676913836', isdCode: '91', passcode: '1234', driverId: 5086 },
-  { label: 'assignee', phone: '8676913837', isdCode: '91', passcode: '1234', driverId: 5087 },
+  { label: 'assigner', phone: '8676913836', isdCode: '91', passcodeEnv: 'DISPATCH_DRIVER1_PASSCODE', driverId: 5086 },
+  { label: 'assignee', phone: '8676913837', isdCode: '91', passcodeEnv: 'DISPATCH_DRIVER2_PASSCODE', driverId: 5087 },
 ];
+
+/** A driver's passcode, from the env var its account names ('' when unset). */
+export function driverPasscode(driver: { passcodeEnv: string }): string {
+  loadLocalEnv();
+  return process.env[driver.passcodeEnv] ?? '';
+}
+
+/** Names of the credential env vars a driver API config needs that are not set. */
+export function missingDriverApiSecrets(cfg: { drivers: { passcodeEnv: string }[] }): string[] {
+  loadLocalEnv();
+  const names = [...DRIVER_API_BASIC_AUTH_ENV, ...cfg.drivers.map((d) => d.passcodeEnv)];
+  return names.filter((n) => !process.env[n]);
+}
 
 // Preprod hosts were renamed to mirror staging (rider- / riderapi- / driverapi-).
 // The old ride-preprod / riderapp-preprod / driverapp-preprod names now resolve
@@ -311,12 +336,25 @@ export function canRunCancelSmoke(): boolean {
 }
 
 /**
- * Whether the driver dispatch-lifecycle suite may run in this environment.
- * Requires both the explicit opt-in flag and a configured driver API.
+ * Why the driver dispatch-lifecycle suite can't run here, or null when it can.
+ * Needs the explicit opt-in flag, a configured driver API and its credentials
+ * (gateway Basic auth + driver passcodes) in the environment.
  */
-export function canRunDispatchLifecycle(): boolean {
+export function dispatchLifecycleSkipReason(): string | null {
   const config = getRiderConfig();
-  return config.allowDispatchLifecycle === true && config.driverApi !== undefined;
+  if (config.allowDispatchLifecycle !== true || config.driverApi === undefined) {
+    return `Dispatch lifecycle not enabled for this environment (${config.name})`;
+  }
+  const missing = missingDriverApiSecrets(config.driverApi);
+  if (missing.length > 0) {
+    return `Driver API credentials not set: ${missing.join(', ')} (.env locally, secrets in CI)`;
+  }
+  return null;
+}
+
+/** Whether the driver dispatch-lifecycle suite may run in this environment. */
+export function canRunDispatchLifecycle(): boolean {
+  return dispatchLifecycleSkipReason() === null;
 }
 
 /**

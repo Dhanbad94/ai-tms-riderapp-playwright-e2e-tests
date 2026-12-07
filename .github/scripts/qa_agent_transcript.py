@@ -15,7 +15,8 @@ Why redaction: the agent reads Playwright failure snapshots during triage,
 and those record typed form values (in the operator-app repo this exposed the
 test accounts' passwords). This repo is public, so nothing unredacted may
 reach an artifact or the log. Secrets = every non-empty env var whose name
-ends in _PASSWORD, _PASS, _SECRET, _TOKEN or _KEY, plus CLAUDE_CODE_OAUTH_TOKEN.
+ends in _PASSWORD, _PASS, _PASSCODE, _BASIC_USER, _SECRET,
+_TOKEN or _KEY, plus CLAUDE_CODE_OAUTH_TOKEN.
 (Ported from ai-tms-playwright-e2e-tests, with the wider name match.)
 """
 import json
@@ -23,7 +24,7 @@ import os
 import sys
 
 REDACTED = "[REDACTED]"
-SECRET_SUFFIXES = ("_PASSWORD", "_PASS", "_SECRET", "_TOKEN", "_KEY")
+SECRET_SUFFIXES = ("_PASSWORD", "_PASS", "_PASSCODE", "_BASIC_USER", "_SECRET", "_TOKEN", "_KEY")
 
 
 def secret_values():

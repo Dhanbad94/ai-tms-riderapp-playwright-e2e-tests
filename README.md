@@ -142,9 +142,10 @@ All environment-specific data lives in **`utils/rider-config.ts`**:
 - `driverApi` block (base URL, Basic-auth gateway, test drivers) for the dispatch suite
 - Safety flags: `canCreateRides`, `allowCancelSmoke`, `allowDispatchLifecycle`
 
-No `.env` file is required. The only runtime env vars are `ENV` / `CI` (set on the command line
-or by CI). The driver-API Basic gateway credentials have in-config defaults and can optionally be
-overridden via `PREPROD_DRIVER_BASIC_USER` / `PREPROD_DRIVER_BASIC_PASS`.
+The runtime env vars are `ENV` / `CI` (set on the command line or by CI) and, for the tests that
+call the Driver API, its credentials. This repo is public, so **no credential is stored in the code**:
+copy `.env.example` to `.env` (git-ignored) and fill in the values locally; CI reads them from repo
+secrets. Without them, the dispatch-lifecycle and Pick Me driver tests skip and name what's missing.
 
 ## CI/CD
 
@@ -165,6 +166,10 @@ Results** button linking to the custom dashboard published to **GitHub Pages** (
 ```
 SLACK_WEBHOOK_URL              # optional — Slack notifications
 GITHUB_TOKEN                   # provided automatically (Pages publish)
-PREPROD_DRIVER_BASIC_USER      # optional — override driver-API gateway user
-PREPROD_DRIVER_BASIC_PASS      # optional — override driver-API gateway password
+PREPROD_DRIVER_BASIC_USER      # driver-API gateway Basic auth user (dispatch-lifecycle, Pick Me drivers)
+PREPROD_DRIVER_BASIC_PASS      # driver-API gateway Basic auth password
+DISPATCH_DRIVER1_PASSCODE      # passcode of driver 5086 (assigner, preproduction / production)
+DISPATCH_DRIVER2_PASSCODE      # passcode of driver 5087 (assignee)
+STAGING_PICKME_DRIVER1_PASSCODE  # passcode of Pick Me driver 3656 (staging)
+STAGING_PICKME_DRIVER2_PASSCODE  # passcode of Pick Me driver 3657 (staging)
 ```

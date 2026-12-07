@@ -13,8 +13,8 @@ artifact rather than committing them:
 | `slack.txt` | the Slack summary as posted |
 
 All of them pass through `.github/scripts/qa_agent_transcript.py`, which
-replaces secret env values (`*_PASSWORD`, `*_PASS`, `*_SECRET`, `*_TOKEN`,
-`*_KEY`, the Claude token) with `[REDACTED]`, since this repo is public.
+replaces secret env values (`*_PASSWORD`, `*_PASS`, `*_PASSCODE`,
+`*_BASIC_USER`, `*_SECRET`, `*_TOKEN`, `*_KEY`, the Claude token) with `[REDACTED]`, since this repo is public.
 
 The per-run `*.json`, `*.jsonl` and `*.md` files are **git-ignored** (they're run artifacts, not source);
 this `README.md` and `.gitkeep` keep the directory in the repo. If you want a run's

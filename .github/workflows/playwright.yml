@@ -36,6 +36,12 @@ permissions:
 env:
   CI: true
   NODE_ENV: test
+  # Driver API credentials (dispatch-lifecycle and Pick Me driver tests). Unset =
+  # those tests are skipped with the reason. Never hard-code them: this repo is public.
+  PREPROD_DRIVER_BASIC_USER: ${{ secrets.PREPROD_DRIVER_BASIC_USER }}
+  PREPROD_DRIVER_BASIC_PASS: ${{ secrets.PREPROD_DRIVER_BASIC_PASS }}
+  DISPATCH_DRIVER1_PASSCODE: ${{ secrets.DISPATCH_DRIVER1_PASSCODE }}
+  DISPATCH_DRIVER2_PASSCODE: ${{ secrets.DISPATCH_DRIVER2_PASSCODE }}
 
 jobs:
   test:

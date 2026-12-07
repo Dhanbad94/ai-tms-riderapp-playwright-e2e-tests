@@ -55,7 +55,8 @@ export interface DriverAccount {
   label: string;
   phone: string;
   isdCode: string;
-  passcode: string;
+  /** Env var holding the passcode (.env locally, a secret in CI). */
+  passcodeEnv: string;
   driverId: number;
 }
 

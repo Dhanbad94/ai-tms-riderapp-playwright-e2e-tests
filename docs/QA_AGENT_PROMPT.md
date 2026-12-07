@@ -202,7 +202,7 @@ Needs you: <items marked NEEDS_HUMAN>
 ## Hard rules
 
 1. Work only on **staging or preproduction** rider base URLs. **Never touch production** (`ride.trackmyshuttle.com` / `trackmyshuttle.com` / `api.trackmyshuttle.com`). If any URL, credential or config points at production, stop and report it.
-2. Rider web flows require **no login** — enter via the test orgs' links (`ODASAP`, `ODFB`) and act only within them. The only credentials in play are the **Driver API Basic auth** used by `@dispatch-lifecycle`, supplied via the `PREPROD_DRIVER_BASIC_USER` / `PREPROD_DRIVER_BASIC_PASS` secrets. Never use any other account.
+2. Rider web flows require **no login** — enter via the test orgs' links (`ODASAP`, `ODFB`) and act only within them. The only credentials in play are the **Driver API Basic auth** used by `@dispatch-lifecycle`, supplied via the `PREPROD_DRIVER_BASIC_USER` / `PREPROD_DRIVER_BASIC_PASS` secrets, and the test drivers' passcodes (`DISPATCH_DRIVER1/2_PASSCODE`, `STAGING_PICKME_DRIVER1/2_PASSCODE`). Never use any other account.
 3. Never send emails, SMS or push notifications to real people. Never trigger real payments.
 4. Never write to a database. Create test data only through the app's UI or API — and **never create rides on production**; only the gated self-cancelling smoke may. Staging and preproduction (own database since 2026-11) allow ride creation.
 5. Never merge a PR, push to `main`, or edit the app repo. You change only the test repo (`ai-tms-riderapp-playwright-e2e-tests`), through PRs a human approves.
@@ -246,4 +246,4 @@ Everything is resolved — nothing is blocking. The agent can run `@smoke`/`@reg
 11. ✅ **`agent-runs/` directory** — per-run JSON target; `*.json` is git-ignored and `agent-runs/README.md` documents the schema.
 12. ❌ **`db_readonly` — intentionally not used.** This suite has no database access and verifies **only through the UI and API**; the agent must not add DB access. (Data-integrity checks are done by reading it back through the app/API.)
 
-**Credentials already in place (no action needed):** `SLACK_WEBHOOK_URL`, `PREPROD_DRIVER_BASIC_USER`, `PREPROD_DRIVER_BASIC_PASS`.
+**Credentials (repo secrets, never in the code):** `SLACK_WEBHOOK_URL`, `PREPROD_DRIVER_BASIC_USER`, `PREPROD_DRIVER_BASIC_PASS`, `DISPATCH_DRIVER1_PASSCODE`, `DISPATCH_DRIVER2_PASSCODE`, `STAGING_PICKME_DRIVER1_PASSCODE`, `STAGING_PICKME_DRIVER2_PASSCODE`.

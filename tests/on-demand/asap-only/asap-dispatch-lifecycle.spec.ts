@@ -2,7 +2,8 @@ import { test, expect } from '../../../fixtures/test-fixtures';
 import {
   getOrgConfig,
   getDriverApiConfig,
-  canRunDispatchLifecycle,
+  dispatchLifecycleSkipReason,
+  driverPasscode,
 } from '../../../utils/rider-config';
 import {
   RIDER_TAGS,
@@ -108,7 +109,7 @@ test.describe(`ASAP Only — Dispatch Lifecycle ${RIDER_TAGS.ASAP} ${RIDER_TAGS.
   let cleanup: (() => Promise<void>) | null = null;
 
   test.beforeEach(async () => {
-    test.skip(!canRunDispatchLifecycle(), 'Dispatch lifecycle not enabled for this environment');
+    test.skip(dispatchLifecycleSkipReason() !== null, dispatchLifecycleSkipReason() ?? '');
     cleanup = null;
   });
 
@@ -411,13 +412,13 @@ async function negGet(request: APIRequestContext, url: string, headers: Record<s
 async function negValidToken(request: APIRequestContext, cfg: DriverApiConfig): Promise<string> {
   const d = cfg.drivers[0]!;
   const { body } = await negPost(request, `${cfg.baseUrl}/login`, { Authorization: negBasicHeader(cfg) },
-    { phone_no: d.phone, isd_code: d.isdCode, passcode: d.passcode, ...NEG_DEVICE });
+    { phone_no: d.phone, isd_code: d.isdCode, passcode: driverPasscode(d), ...NEG_DEVICE });
   return body.token as string;
 }
 
 test.describe(`ASAP Only — Driver API Negatives ${RIDER_TAGS.ASAP} ${RIDER_TAGS.DISPATCH_LIFECYCLE} ${RIDER_TAGS.NEGATIVE}`, () => {
   test.beforeEach(() => {
-    test.skip(!canRunDispatchLifecycle(), 'Driver API not configured for this environment');
+    test.skip(dispatchLifecycleSkipReason() !== null, dispatchLifecycleSkipReason() ?? '');
   });
 
   // ── Authentication ──────────────────────────────────────────────────────
@@ -435,7 +436,7 @@ test.describe(`ASAP Only — Driver API Negatives ${RIDER_TAGS.ASAP} ${RIDER_TAG
     const cfg = getDriverApiConfig();
     const d = cfg.drivers[0]!;
     const { body } = await negPost(request, `${cfg.baseUrl}/login`, { Authorization: negBasicHeader(cfg, 'wrong', 'wrong') },
-      { phone_no: d.phone, isd_code: d.isdCode, passcode: d.passcode, ...NEG_DEVICE });
+      { phone_no: d.phone, isd_code: d.isdCode, passcode: driverPasscode(d), ...NEG_DEVICE });
     expect(body.code).toBe(401);
     expect(String(body.message).toLowerCase()).toContain('authentication');
   });
@@ -444,7 +445,7 @@ test.describe(`ASAP Only — Driver API Negatives ${RIDER_TAGS.ASAP} ${RIDER_TAG
     const cfg = getDriverApiConfig();
     const d = cfg.drivers[0]!;
     const { body } = await negPost(request, `${cfg.baseUrl}/login`, {},
-      { phone_no: d.phone, isd_code: d.isdCode, passcode: d.passcode, ...NEG_DEVICE });
+      { phone_no: d.phone, isd_code: d.isdCode, passcode: driverPasscode(d), ...NEG_DEVICE });
     expect(body.code).toBe(401);
     expect(String(body.message).toLowerCase()).toContain('authorization');
   });
