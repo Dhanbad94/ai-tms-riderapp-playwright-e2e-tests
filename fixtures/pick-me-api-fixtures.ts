@@ -1,5 +1,5 @@
 import { test as base } from '@playwright/test';
-import { getPickMeConfig, getRiderConfig } from '../utils/rider-config';
+import { getPickMeConfig, getRiderConfig, missingDriverApiSecrets } from '../utils/rider-config';
 import { PickMeRiderClient, type PickMeCreateBody } from '../utils/api/pick-me-client';
 import { PickMeDriverClient } from '../utils/api/pick-me-driver-client';
 import { loadLocalEnv } from '../utils/local-env';
@@ -77,8 +77,8 @@ export const test = base.extend<PickMeApiFixtures>({
     loadLocalEnv();
     const api = pickMeConfig.driverApi;
     testInfo.skip(!api, 'No Pick Me driver accounts for this environment (pickMe.driverApi in rider-config.ts)');
-    const missing = api!.drivers.filter((d) => !process.env[d.passcodeEnv]).map((d) => d.passcodeEnv);
-    testInfo.skip(missing.length > 0, `Driver passcode not set: ${missing.join(', ')} (.env locally, secrets in CI)`);
+    const missing = missingDriverApiSecrets(api!);
+    testInfo.skip(missing.length > 0, `Driver API credentials not set: ${missing.join(', ')} (.env locally, secrets in CI)`);
     const [first, second] = api!.drivers;
     testInfo.skip(!first || !second, 'Pick Me driver tests need two driver accounts');
     await use([await PickMeDriverClient.login(request, api!, first!), await PickMeDriverClient.login(request, api!, second!)]);

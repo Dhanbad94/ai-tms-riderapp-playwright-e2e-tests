@@ -18,6 +18,7 @@
 
 import type { APIRequestContext } from '@playwright/test';
 import type { DriverAccount, DriverApiConfig } from '../../types';
+import { driverPasscode } from '../rider-config';
 import { DISPATCH_ACTION } from '../../constants';
 
 /** Result of POST /assign-request. */
@@ -108,7 +109,7 @@ export class DriverApiClient {
       data: {
         phone_no: driver.phone,
         isd_code: driver.isdCode,
-        passcode: driver.passcode,
+        passcode: driverPasscode(driver),
         ...AUTOMATION_DEVICE,
       },
     });

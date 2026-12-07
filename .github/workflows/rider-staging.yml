@@ -36,6 +36,12 @@ env:
   # drivers. Unset = those tests are skipped with the reason.
   STAGING_PICKME_DRIVER1_PASSCODE: ${{ secrets.STAGING_PICKME_DRIVER1_PASSCODE }}
   STAGING_PICKME_DRIVER2_PASSCODE: ${{ secrets.STAGING_PICKME_DRIVER2_PASSCODE }}
+  # Driver API credentials (dispatch-lifecycle and Pick Me driver tests). Unset =
+  # those tests are skipped with the reason. Never hard-code them: this repo is public.
+  PREPROD_DRIVER_BASIC_USER: ${{ secrets.PREPROD_DRIVER_BASIC_USER }}
+  PREPROD_DRIVER_BASIC_PASS: ${{ secrets.PREPROD_DRIVER_BASIC_PASS }}
+  DISPATCH_DRIVER1_PASSCODE: ${{ secrets.DISPATCH_DRIVER1_PASSCODE }}
+  DISPATCH_DRIVER2_PASSCODE: ${{ secrets.DISPATCH_DRIVER2_PASSCODE }}
 
 jobs:
   rider-tests:

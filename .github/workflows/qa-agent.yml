@@ -76,6 +76,14 @@ jobs:
       CI: true
       # Scheduled runs have no inputs, so default to staging.
       ENV: ${{ inputs.environment || 'staging' }}
+      # Driver API credentials for the tests the agent runs; redacted from the
+      # transcript (qa_agent_transcript.py: *_PASS, *_PASSCODE, *_BASIC_USER).
+      PREPROD_DRIVER_BASIC_USER: ${{ secrets.PREPROD_DRIVER_BASIC_USER }}
+      PREPROD_DRIVER_BASIC_PASS: ${{ secrets.PREPROD_DRIVER_BASIC_PASS }}
+      DISPATCH_DRIVER1_PASSCODE: ${{ secrets.DISPATCH_DRIVER1_PASSCODE }}
+      DISPATCH_DRIVER2_PASSCODE: ${{ secrets.DISPATCH_DRIVER2_PASSCODE }}
+      STAGING_PICKME_DRIVER1_PASSCODE: ${{ secrets.STAGING_PICKME_DRIVER1_PASSCODE }}
+      STAGING_PICKME_DRIVER2_PASSCODE: ${{ secrets.STAGING_PICKME_DRIVER2_PASSCODE }}
     steps:
       - name: Check secrets
         id: secrets
