@@ -50,6 +50,15 @@ tests/on-demand/asap-only/
 ├── asap-e2e.spec.ts                 @creates-ride
 │  # Driver API — dispatch lifecycle (preprod + production) ───
 └── asap-dispatch-lifecycle.spec.ts  @dispatch-lifecycle
+
+tests/pick-me/                       # Fixed Route Pick Me (AUTOFR org, staging), kept apart from ASAP / Future Booking
+├── pick-me-entry-form.spec.ts       @ui-only @safe   (mocked Pick Me API)
+├── pick-me-status.spec.ts           @ui-only @safe
+├── pick-me-link-cancel-end.spec.ts  @ui-only @safe
+├── pick-me-rider-api.spec.ts        @creates-ride    (rider API, real requests, each cancelled)
+├── pick-me-driver-api.spec.ts       @creates-ride    (driver API, drivers 3656 / 3657)
+├── pick-me-trip-api.spec.ts         @creates-ride
+└── pick-me-e2e.spec.ts              @creates-ride
 ```
 
 **≈169 tests** collected on the desktop projects (varies per environment as gated tests skip).
@@ -76,6 +85,7 @@ dedicated test drivers and self-cleans every dispatch, so nothing is left active
 ```bash
 # By environment
 ./run-tests -e staging -f asap --bc
+./run-tests -e staging -f pick-me --bc                # Fixed Route Pick Me (tests/pick-me/)
 ./run-tests -e preproduction --tag "@ui-only|@prod" --bc
 ./run-tests -e production --tag @safe --bc            # production: ride-free only
 

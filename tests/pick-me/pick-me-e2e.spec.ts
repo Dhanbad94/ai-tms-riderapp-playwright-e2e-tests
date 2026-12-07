@@ -1,13 +1,13 @@
 import { mergeTests, type Page } from '@playwright/test';
-import { test as pageTest } from '../../../fixtures/test-fixtures';
-import { test as apiTest, expect } from '../../../fixtures/pick-me-api-fixtures';
-import { PICK_ME_DEVICE } from '../../../fixtures/pick-me-fixtures';
-import type { PickMeRiderClient } from '../../../utils/api/pick-me-client';
-import { PICKUP_STATUS, type PickMeDriverClient } from '../../../utils/api/pick-me-driver-client';
-import { getRiderConfig } from '../../../utils/rider-config';
-import { RIDER_TAGS, RIDER_TIMEOUTS } from '../../../constants';
-import type { CancellationDialog, PickMePage } from '../../../pages/rider';
-import type { PickMeConfig } from '../../../types';
+import { test as pageTest } from '../../fixtures/test-fixtures';
+import { test as apiTest, expect } from '../../fixtures/pick-me-api-fixtures';
+import { PICK_ME_DEVICE } from '../../fixtures/pick-me-fixtures';
+import type { PickMeRiderClient } from '../../utils/api/pick-me-client';
+import { PICKUP_STATUS, type PickMeDriverClient } from '../../utils/api/pick-me-driver-client';
+import { getRiderConfig } from '../../utils/rider-config';
+import { RIDER_TAGS, RIDER_TIMEOUTS } from '../../constants';
+import type { CancellationDialog, PickMePage } from '../../pages/rider';
+import type { PickMeConfig } from '../../types';
 
 /**
  * Fixed Route Pick Me — end to end: a rider asks through the real app, a

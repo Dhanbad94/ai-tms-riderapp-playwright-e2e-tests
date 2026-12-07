@@ -1,7 +1,7 @@
-import { test, expect, PICK_ME_DEVICE } from '../../../fixtures/pick-me-fixtures';
-import type { CancellationDialog } from '../../../pages/rider/CancellationDialog';
-import { buildPickMeRequest, buildRunStops, isoMinutesAgo, orgClock, newOwnerKey } from '../../../utils/pick-me-api-mock';
-import { RIDER_TAGS, RIDER_TIMEOUTS } from '../../../constants';
+import { test, expect, PICK_ME_DEVICE } from '../../fixtures/pick-me-fixtures';
+import type { CancellationDialog } from '../../pages/rider/CancellationDialog';
+import { buildPickMeRequest, buildRunStops, isoMinutesAgo, orgClock, newOwnerKey } from '../../utils/pick-me-api-mock';
+import { RIDER_TAGS, RIDER_TIMEOUTS } from '../../constants';
 
 /**
  * Fixed Route Pick Me — Layer 1: the request link (?r=), View Route, Cancel

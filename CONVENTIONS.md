@@ -157,7 +157,7 @@ Conventions proven in this suite:
 
 ## Adding a test — checklist
 
-1. Put it under the right `tests/on-demand/<mode>/` folder; name it `<mode>-<feature>.spec.ts`.
+1. Put it under the right folder: `tests/on-demand/<mode>/` for ASAP / Future Booking (name it `<mode>-<feature>.spec.ts`), `tests/pick-me/` for Fixed Route Pick Me (name it `pick-me-<feature>.spec.ts`). Pick Me work stays in `tests/pick-me/` and doesn't touch the ASAP / Future Booking folders.
 2. Reuse page objects from the fixtures; extend a page object only to add a missing locator/action.
 3. Tag it (mode + behaviour + execution) using `RIDER_TAGS`; give each test a `PREFIX_NNN` ID.
 4. Use config accessors and timeout constants — no hardcoded URLs or magic waits.

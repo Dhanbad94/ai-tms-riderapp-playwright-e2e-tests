@@ -49,7 +49,8 @@ const riderConfig = getRiderConfig();
 const CREATES_RIDE_FILES = /((asap|future)-(confirmation|feedback|cancellation|e2e|dispatch-lifecycle|have-a-booking-flight|my-bookings|rider-details-verification|tracking-actions)|pick-me-(rider-api|driver-api|trip-api|e2e))\.spec\.ts$/;
 
 export default defineConfig({
-  testDir: "./tests/on-demand",
+  // tests/on-demand/ (ASAP, Future Booking, platform) and tests/pick-me/ (Fixed Route Pick Me).
+  testDir: "./tests",
 
   // Flaky tests parked with @quarantine are excluded from EVERY run by default
   // (grepInvert combines with any --grep, so a @quarantine test never runs even

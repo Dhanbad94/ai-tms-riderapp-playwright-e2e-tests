@@ -1,7 +1,7 @@
-import { test, expect } from '../../../fixtures/pick-me-api-fixtures';
-import { PickMeRiderClient } from '../../../utils/api/pick-me-client';
-import { getRiderConfig } from '../../../utils/rider-config';
-import { RIDER_TAGS } from '../../../constants';
+import { test, expect } from '../../fixtures/pick-me-api-fixtures';
+import { PickMeRiderClient } from '../../utils/api/pick-me-client';
+import { getRiderConfig } from '../../utils/rider-config';
+import { RIDER_TAGS } from '../../constants';
 
 /**
  * Fixed Route Pick Me — Layer 2: the rider Pick Me API contract, against the

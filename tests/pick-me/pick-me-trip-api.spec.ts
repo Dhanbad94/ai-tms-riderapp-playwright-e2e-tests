@@ -1,6 +1,6 @@
-import { test, expect } from '../../../fixtures/pick-me-api-fixtures';
-import { PICKUP_STATUS } from '../../../utils/api/pick-me-driver-client';
-import { RIDER_TAGS } from '../../../constants';
+import { test, expect } from '../../fixtures/pick-me-api-fixtures';
+import { PICKUP_STATUS } from '../../utils/api/pick-me-driver-client';
+import { RIDER_TAGS } from '../../constants';
 
 /**
  * Fixed Route Pick Me — Layer 3, the trip: a driver accepts a request, starts

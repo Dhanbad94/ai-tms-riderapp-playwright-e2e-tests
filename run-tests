@@ -161,10 +161,13 @@ if [[ -n "$FILE_FILTER" ]]; then
     fr|fixed-route)
       CMD+=" tests/on-demand/fixed-route/"
       ;;
+    pickme|pick-me)
+      CMD+=" tests/pick-me/"
+      ;;
     *)
-      # Check if it matches a folder in tests/on-demand/
+      # Check if it matches a feature folder (tests/on-demand/<mode>/ or tests/pick-me/)
       MATCHED=""
-      for folder in tests/on-demand/*/; do
+      for folder in tests/on-demand/*/ tests/pick-me/; do
         folder_name=$(basename "$folder")
         if [[ "${folder_name,,}" == *"${FILE_FILTER,,}"* ]]; then
           MATCHED="$folder"
