@@ -171,7 +171,12 @@ test.describe(`Pick Me — link, cancel and endings ${RIDER_TAGS.FR} ${RIDER_TAG
   });
 
   test.describe('How a request ends', () => {
-    test('@smoke PM_END_001: Verify that a cancelled request ends on "Request Canceled Successfully!" and Request Again returns to the route', async ({ openPickMeRequest, pickMePage, pickMeConfig, page }) => {
+    // The tests that click "Request Again" carry @map so MapTiler is not
+    // blocked: with the map blocked, the route map never finishes loading and
+    // its full-screen loading skeleton (FrRoute_sheetMap > MuiSkeleton) stays
+    // over the end screen, intercepting the click (CI runs 47482006558,
+    // 47840040066). A rider always has the map, so this is the real condition.
+    test('@smoke @map PM_END_001: Verify that a cancelled request ends on "Request Canceled Successfully!" and Request Again returns to the route', async ({ openPickMeRequest, pickMePage, pickMeConfig, page }) => {
       await openPickMeRequest({ status: 'cancelled' });
       await expect(pickMePage.endTitle).toHaveText('Request Canceled Successfully!', { timeout: RIDER_TIMEOUTS.FORM_LOAD });
       await pickMePage.endRequestAgain.click();
@@ -230,7 +235,7 @@ test.describe(`Pick Me — link, cancel and endings ${RIDER_TAGS.FR} ${RIDER_TAG
       await expect(pickMePage.endCloseButton).toBeAttached();
     });
 
-    test('PM_END_009: Verify that a request put away after it ended does not come back on reload', async ({ openPickMeRequest, pickMePage, pickMeConfig, page }) => {
+    test('@map PM_END_009: Verify that a request put away after it ended does not come back on reload', async ({ openPickMeRequest, pickMePage, pickMeConfig, page }) => {
       await openPickMeRequest({ status: 'expired', requested_at: isoMinutesAgo(30) });
       await expect(pickMePage.endScreen).toBeVisible({ timeout: RIDER_TIMEOUTS.FORM_LOAD });
       await pickMePage.endRequestAgain.click();
