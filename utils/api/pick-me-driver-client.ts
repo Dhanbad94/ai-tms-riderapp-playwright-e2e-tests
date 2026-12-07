@@ -27,6 +27,7 @@
  */
 
 import type { APIRequestContext } from '@playwright/test';
+import { untracedRequest } from './untraced-request';
 import type { PickMeDriverAccount } from '../../types';
 
 export const PICK_ME_ACTION = { ACCEPT: 1, REJECT: 2, TO_QUEUE: 3 } as const;
@@ -88,7 +89,7 @@ export class PickMeDriverClient {
   ): Promise<PickMeDriverClient> {
     const passcode = process.env[account.passcodeEnv];
     if (!passcode) throw new Error(`${account.passcodeEnv} is not set (driver ${account.label})`);
-    const res = await request.post(`${api.baseUrl}/login`, {
+    const res = await untracedRequest.post(`${api.baseUrl}/login`, {
       headers: {
         Authorization: `Basic ${Buffer.from(`${api.basicAuth.username}:${api.basicAuth.password}`).toString('base64')}`,
         'Content-Type': 'application/json',
@@ -113,7 +114,7 @@ export class PickMeDriverClient {
   }
 
   private async call(method: 'get' | 'post', path: string, data?: unknown): Promise<DriverAnswer> {
-    const res = await this.request[method](`${this.baseUrl}/${path}`, {
+    const res = await untracedRequest[method](`${this.baseUrl}/${path}`, {
       headers: { Authorization: `Bearer ${this.token}`, 'Content-Type': 'application/json' },
       ...(data !== undefined ? { data } : {}),
     });
@@ -208,7 +209,7 @@ export class PickMeDriverClient {
    */
   async releaseShuttle(): Promise<void> {
     if (await this.heldShuttle() === 0) return;
-    await this.request.post(`${this.baseUrl}/pick-shuttle`, {
+    await untracedRequest.post(`${this.baseUrl}/pick-shuttle`, {
       headers: { Authorization: `Bearer ${this.token}`, 'Content-Type': 'application/json' },
       data: { shuttle_update: '', previous_driver: 0 },
       timeout: 15_000,

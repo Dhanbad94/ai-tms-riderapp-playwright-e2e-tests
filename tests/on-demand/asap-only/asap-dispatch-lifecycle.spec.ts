@@ -14,6 +14,7 @@ import {
 import { SelectLocationPage } from '../../../pages/rider/SelectLocationPage';
 import { GuestFormSection } from '../../../pages/rider/GuestFormSection';
 import { DriverApiClient } from '../../../utils/api/driver-client';
+import { untracedRequest } from '../../../utils/api/untraced-request';
 import type { APIRequestContext, Page } from '@playwright/test';
 import type { DriverApiConfig } from '../../../types';
 
@@ -399,12 +400,14 @@ function negBasicHeader(cfg: DriverApiConfig, user = cfg.basicAuth.username, pas
 }
 
 async function negPost(request: APIRequestContext, url: string, headers: Record<string, string>, data: Record<string, unknown>) {
-  const res = await request.post(url, { headers: { 'Content-Type': 'application/json', ...headers }, data });
+  void request; // sent over fetch so the gateway credentials stay out of traces (utils/api/untraced-request.ts)
+  const res = await untracedRequest.post(url, { headers: { 'Content-Type': 'application/json', ...headers }, data });
   return { httpStatus: res.status(), body: await res.json().catch(() => ({})) };
 }
 
 async function negGet(request: APIRequestContext, url: string, headers: Record<string, string>) {
-  const res = await request.get(url, { headers });
+  void request;
+  const res = await untracedRequest.get(url, { headers });
   return { httpStatus: res.status(), body: await res.json().catch(() => ({})) };
 }
 
