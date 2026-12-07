@@ -1,5 +1,5 @@
-import { test, expect } from '../../../fixtures/pick-me-api-fixtures';
-import { RIDER_TAGS } from '../../../constants';
+import { test, expect } from '../../fixtures/pick-me-api-fixtures';
+import { RIDER_TAGS } from '../../constants';
 
 /**
  * Fixed Route Pick Me — Layer 3 (driver side, before the trip): what a driver

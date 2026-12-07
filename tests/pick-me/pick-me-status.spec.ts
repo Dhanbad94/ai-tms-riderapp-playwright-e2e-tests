@@ -1,6 +1,6 @@
-import { test, expect, PICK_ME_DEVICE } from '../../../fixtures/pick-me-fixtures';
-import { buildRunStops, isoMinutesAgo, orgClock } from '../../../utils/pick-me-api-mock';
-import { RIDER_TAGS, RIDER_TIMEOUTS } from '../../../constants';
+import { test, expect, PICK_ME_DEVICE } from '../../fixtures/pick-me-fixtures';
+import { buildRunStops, isoMinutesAgo, orgClock } from '../../utils/pick-me-api-mock';
+import { RIDER_TAGS, RIDER_TIMEOUTS } from '../../constants';
 
 /**
  * Fixed Route Pick Me — Layer 1: the live status sheet, state by state.
