@@ -66,14 +66,30 @@ test.describe(`Pick Me — the trip ${RIDER_TAGS.FR} ${RIDER_TAGS.PICK_ME} ${RID
     expect((await rider.read(uid)).response.pickup_state, 'still on the trip').toBe('on_trip');
   });
 
-  test('@negative PM_TRIP_API_003: Verify that the driver cannot give a request on the running trip back to the queue', async ({ rider, tripDriver: driver, requestBody, pickMeConfig }) => {
+  // tms-driver c159bec6: a request on the running trip may go back to the queue
+  // until the shuttle reaches its stop or the driver marks the rider.
+  test('PM_TRIP_API_003: Verify that the driver can give a request on the running trip back to the queue before reaching its stop', async ({ rider, tripDriver: driver, requestBody, pickMeConfig }) => {
     const uid = String((await rider.create(requestBody())).response.uid);
     const accepted = await driver.accept(uid);
+    expect(accepted.code, accepted.message).toBe(200);
     await driver.startTrip(pickMeConfig.route.id, accepted.response.trip_id as number | null, accepted.response.service_date as string | null);
 
     const queued = await driver.moveToQueue(uid, 'Automation: vehicle issue');
+    expect(queued.code, queued.message).toBe(200);
+    const read = await rider.read(uid);
+    expect(read.response.status, 'the request waits for a driver again').toBe('pending');
+  });
+
+  test('@negative PM_TRIP_API_007: Verify that the driver cannot give a request back to the queue once the shuttle has reached its stop', async ({ rider, tripDriver: driver, requestBody, pickMeConfig }) => {
+    const uid = String((await rider.create(requestBody())).response.uid);
+    const accepted = await driver.accept(uid);
+    expect(accepted.code, accepted.message).toBe(200);
+    const run = await driver.startTrip(pickMeConfig.route.id, accepted.response.trip_id as number | null, accepted.response.service_date as string | null);
+    await driver.driveTo(run, pickMeConfig.onDemandStop.id);
+
+    const queued = await driver.moveToQueue(uid, 'Automation: vehicle issue');
     expect(queued.code).toBe(400);
-    expect(queued.message).toBe('This request is already on your running trip. It cannot be moved to the queue.');
+    expect(queued.message).toBe('Your shuttle has already reached this stop. It cannot be moved to the queue.');
   });
 
   test('@negative PM_TRIP_API_004: Verify that the trip cannot end while a Pick Me rider is not marked picked up or no show', async ({ rider, tripDriver: driver, requestBody, pickMeConfig }) => {
