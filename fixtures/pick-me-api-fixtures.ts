@@ -68,7 +68,12 @@ export const test = base.extend<PickMeApiFixtures>({
 
   pickMeOpen: async ({ request, pickMeConfig }, use, testInfo) => {
     const answer = await PickMeRiderClient.anonymous(request, getRiderConfig().urls, pickMeConfig.orgId).availability(pickMeConfig.route.id);
-    const open = answer.code === 200 && answer.response.open === true;
+    // Only a real "closed" answer skips. Anything else (a 429 that outlasted the client's retries,
+    // a 5xx) is an error: skipping on it would report a test that never ran as "closed".
+    if (answer.code !== 200) {
+      throw new Error(`Pick Me availability failed on ${pickMeConfig.route.name}: HTTP ${answer.httpStatus} code ${answer.code} "${answer.message}"`);
+    }
+    const open = answer.response.open === true;
     testInfo.skip(!open, `Pick Me is closed on ${pickMeConfig.route.name} right now: ${String(answer.response.reason ?? answer.message)} ${String(answer.response.message ?? '')}`.trim());
     await use();
   },

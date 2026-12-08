@@ -29,6 +29,9 @@ import type { APIRequestContext, APIResponse } from '@playwright/test';
 
 export const PICK_ME_API_PATH = '/rider/api/v3';
 
+/** Waits between tries while staging's rate limiter answers 429 (see PickMeRiderClient.send). */
+const RATE_LIMIT_WAITS_MS = [10_000, 20_000, 30_000];
+
 /** Statuses after which a request needs no cleanup. */
 export const PICK_ME_CLOSED = ['cancelled', 'rejected', 'expired'];
 
@@ -116,18 +119,35 @@ export class PickMeRiderClient {
     return { httpStatus: res.status(), code: Number(body.code), message: String(body.message ?? ''), response: body.response ?? {} };
   }
 
+  /**
+   * Send a call, waiting and trying again while staging's rate limiter answers 429
+   * ("Too many requests from this IP"). A full regression creates many requests from
+   * one CI runner, and a 429 is not the answer the test is about. Waits 10, 20 and
+   * 30 s (or the server's Retry-After, at most 30 s); the last answer is returned
+   * as it is, so a limiter that never lets go still fails the test with its 429.
+   */
+  private async send(call: () => Promise<APIResponse>): Promise<PickMeAnswer> {
+    for (let attempt = 0; ; attempt++) {
+      const res = await call();
+      const answer = await this.answer(res);
+      const limited = answer.httpStatus === 429 || answer.code === 429;
+      if (!limited || attempt >= RATE_LIMIT_WAITS_MS.length) return answer;
+      const retryAfter = Number(res.headers()['retry-after']);
+      const wait = retryAfter > 0 ? Math.min(retryAfter * 1000, RATE_LIMIT_WAITS_MS[attempt]!) : RATE_LIMIT_WAITS_MS[attempt]!;
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  }
+
   async availability(routeId: number): Promise<PickMeAnswer> {
-    const res = await this.request.get(`${this.apiBase}/pick-me-availability`, {
+    return this.send(() => this.request.get(`${this.apiBase}/pick-me-availability`, {
       params: { route_id: routeId },
       headers: this.headers(),
-    });
-    return this.answer(res);
+    }));
   }
 
   /** POST /pick-me-request/. Any request the answer names joins the cleanup list. */
   async create(body: PickMeCreateBody): Promise<PickMeAnswer> {
-    const res = await this.request.post(`${this.apiBase}/pick-me-request/`, { data: body, headers: this.headers() });
-    const answer = await this.answer(res);
+    const answer = await this.send(() => this.request.post(`${this.apiBase}/pick-me-request/`, { data: body, headers: this.headers() }));
     const uid = answer.response.uid;
     const ownerKey = answer.response.owner_key;
     if (typeof uid === 'string' && typeof ownerKey === 'string' && !this.created.some((c) => c.uid === uid)) {
@@ -139,16 +159,14 @@ export class PickMeRiderClient {
   /** GET /pick-me-request/<uid>, or GET /pick-me-request by owner key when uid is null. */
   async read(uid: string | null, ownerKey?: string): Promise<PickMeAnswer> {
     const path = uid ? `/pick-me-request/${encodeURIComponent(uid)}` : '/pick-me-request';
-    const res = await this.request.get(`${this.apiBase}${path}`, { headers: this.headers(ownerKey) });
-    return this.answer(res);
+    return this.send(() => this.request.get(`${this.apiBase}${path}`, { headers: this.headers(ownerKey) }));
   }
 
   async cancel(uid: string, opts: { ownerKey?: string; reason?: string } = {}): Promise<PickMeAnswer> {
-    const res = await this.request.post(`${this.apiBase}/pick-me-request/${encodeURIComponent(uid)}/cancel`, {
+    return this.send(() => this.request.post(`${this.apiBase}/pick-me-request/${encodeURIComponent(uid)}/cancel`, {
       data: opts.reason ? { reason: opts.reason } : {},
       headers: this.headers(opts.ownerKey),
-    });
-    return this.answer(res);
+    }));
   }
 
   /** Stop tracking a request another way already closed and checked (e.g. cancelled in the app). */

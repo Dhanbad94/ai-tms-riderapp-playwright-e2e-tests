@@ -134,7 +134,6 @@ test.describe(`Pick Me — driver answers ${RIDER_TAGS.FR} ${RIDER_TAGS.PICK_ME}
   });
 
   test('@negative PM_DRV_008: Verify that the request link (owner key) still opens the request after a driver gives it back to the queue', async ({ rider, newRider, drivers: [driver], requestBody }) => {
-    test.fail(true, 'After a move to the queue the owner key finds nothing (tracking_token set to NULL; card af792f1b); remove this line when it is fixed');
     const created = await rider.create(requestBody());
     const uid = String(created.response.uid);
     const ownerKey = String(created.response.owner_key);
