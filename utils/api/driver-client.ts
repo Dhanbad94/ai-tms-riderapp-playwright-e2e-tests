@@ -17,6 +17,7 @@
  */
 
 import type { APIRequestContext } from '@playwright/test';
+import { untracedRequest } from './untraced-request';
 import type { DriverAccount, DriverApiConfig } from '../../types';
 import { driverPasscode } from '../rider-config';
 import { DISPATCH_ACTION } from '../../constants';
@@ -101,7 +102,7 @@ export class DriverApiClient {
     cfg: DriverApiConfig,
     driver: DriverAccount,
   ): Promise<DriverApiClient> {
-    const res = await request.post(`${cfg.baseUrl}/login`, {
+    const res = await untracedRequest.post(`${cfg.baseUrl}/login`, {
       headers: {
         Authorization: DriverApiClient.basicHeader(cfg),
         'Content-Type': 'application/json',
@@ -136,7 +137,7 @@ export class DriverApiClient {
 
   /** GET /requests — the self-serve queue. Returns the raw rows. */
   async getRequests(): Promise<DispatchRequestRow[]> {
-    const res = await this.request.get(`${this.baseUrl}/requests`, this.authOptions());
+    const res = await untracedRequest.get(`${this.baseUrl}/requests`, this.authOptions());
     const body = (await res.json()) as RequestsResponse;
     if (res.status() !== 200) {
       throw new Error(`GET /requests failed: HTTP ${res.status()} — ${JSON.stringify(body)}`);
@@ -183,7 +184,7 @@ export class DriverApiClient {
     dispatchId: number,
     driverId: number,
   ): Promise<{ id: number; name: string; shuttleName: string | null } | null> {
-    const res = await this.request.post(
+    const res = await untracedRequest.post(
       `${this.baseUrl}/drivers-for-dispatch`,
       this.authOptions({ dispatch: dispatchId }),
     );
@@ -206,7 +207,7 @@ export class DriverApiClient {
    * `successCount >= 1 && failedCount === 0` (the API returns 200 either way).
    */
   async assignDriver(dispatchId: number, driverId: number): Promise<AssignResult> {
-    const res = await this.request.post(
+    const res = await untracedRequest.post(
       `${this.baseUrl}/assign-request`,
       this.authOptions({ requests: [{ dispatch: dispatchId, driver: driverId }] }),
     );
@@ -229,7 +230,7 @@ export class DriverApiClient {
    * a human-readable message ("Dispatch completed/canceled successfully").
    */
   async dispatchAction(dispatchId: number, action: number, message: string): Promise<ActionResult> {
-    const res = await this.request.post(
+    const res = await untracedRequest.post(
       `${this.baseUrl}/dispatch-action`,
       this.authOptions({ dispatch: dispatchId, action, message }),
     );
@@ -250,7 +251,7 @@ export class DriverApiClient {
    * dedicated on-demand start-trip endpoint (/start-trip is Fixed-Route only).
    */
   async proceed(): Promise<ActionResult> {
-    const res = await this.request.post(`${this.baseUrl}/proceed`, this.authOptions({}));
+    const res = await untracedRequest.post(`${this.baseUrl}/proceed`, this.authOptions({}));
     const body = await res.json();
     return {
       ok: res.status() === 200,
@@ -264,14 +265,14 @@ export class DriverApiClient {
    * reliable signal that the LOGGED-IN driver's assigned trip has begun.
    */
   async getTripStarted(): Promise<number> {
-    const res = await this.request.get(`${this.baseUrl}/dashboard`, this.authOptions());
+    const res = await untracedRequest.get(`${this.baseUrl}/dashboard`, this.authOptions());
     const body = await res.json();
     return body?.response?.dispatches?.trip_started ?? 0;
   }
 
   /** POST /mark-arrived — mark the LOGGED-IN driver as arrived at the next stop. */
   async markArrived(): Promise<ActionResult> {
-    const res = await this.request.post(`${this.baseUrl}/mark-arrived`, this.authOptions({}));
+    const res = await untracedRequest.post(`${this.baseUrl}/mark-arrived`, this.authOptions({}));
     const body = await res.json();
     return { ok: res.status() === 200, code: body?.code ?? res.status(), message: body?.message ?? '' };
   }
@@ -282,7 +283,7 @@ export class DriverApiClient {
    * from `pickups` to `dropoffs` once it's been picked up.
    */
   async getArrivedStop(keyindex: number): Promise<{ pickups: ArrivedStopRow[]; dropoffs: ArrivedStopRow[] }> {
-    const res = await this.request.post(
+    const res = await untracedRequest.post(
       `${this.baseUrl}/arrived-stop`,
       this.authOptions({ keyindex }),
     );
@@ -298,7 +299,7 @@ export class DriverApiClient {
    * the dispatch from the stop's pickup list to its dropoff list.
    */
   async pickup(dispatchId: number, stopIndex = 0): Promise<ActionResult> {
-    const res = await this.request.post(
+    const res = await untracedRequest.post(
       `${this.baseUrl}/update-single-dispatch`,
       this.authOptions({ index: stopIndex, dispatches: [{ id: dispatchId, status: 1 }] }),
     );
