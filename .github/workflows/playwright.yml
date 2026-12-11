@@ -48,6 +48,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write   # needed to push the dashboard to the gh-pages branch
+      actions: read     # wait_for_env_turn.sh lists the runs ahead in the queue
       checks: write
       pull-requests: write
     outputs:
@@ -108,6 +109,15 @@ jobs:
           echo "env=$ENV" >> $GITHUB_OUTPUT
           echo "type=$TYPE" >> $GITHUB_OUTPUT
           echo "Running $TYPE tests on $ENV"
+
+      - name: Wait for earlier test runs (rider, operator, driver app)
+        # One first-come-first-served queue for the rider, operator and driver
+        # app suites: they share the test orgs, Pick Me routes and drivers, and
+        # GitHub starts scheduled runs hours late, so cron spacing alone can't
+        # keep them apart. Gives up after 90 min with a warning.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/wait_for_env_turn.sh "${{ steps.config.outputs.env }}" 90
 
       - name: Run rider tests
         env:

@@ -161,12 +161,37 @@ secrets. Without them, the dispatch-lifecycle and Pick Me driver tests skip and 
 
 GitHub Actions workflows in `.github/workflows/`:
 
-| Workflow | Trigger | Runs |
+| Workflow | Trigger (UTC) | Runs |
 |---|---|---|
-| `playwright.yml` | push / PR / manual | PR validation |
-| `rider-staging.yml` | Mon–Fri 06:00 (smoke) · Tue/Thu 08:00 (regression) · manual | staging |
-| `rider-preproduction.yml` | Mon–Fri 06:30 · manual | preproduction — `@ui-only \| @prod` |
-| `rider-production.yml` | Mon–Fri 07:00 · manual | production — `@ui-only \| @prod` |
+| `playwright.yml` | push / PR / manual | PR validation (staging smoke) |
+| `rider-staging.yml` | Mon/Wed/Fri 06:37 (smoke) · Wed 11:37 (regression) · manual | staging |
+| `rider-preproduction.yml` | Mon/Wed/Fri 08:37 (smoke) · Wed 12:52 (regression) · manual | preproduction (full suite, own DB) |
+| `rider-production.yml` | Mon/Wed/Fri 09:22 · manual | production — `@ui-only \| @prod` |
+| `qa-agent.yml` | Mon/Wed/Fri 11:07 · manual | report-only QA agent (staging by default) |
+
+### Scheduled runs: one test run at a time across the three suites
+
+The rider, operator (`ai-tms-playwright-e2e-tests`) and driver app (`tms-driverapp-e2e-tests`) suites
+share the test orgs, the AUTOFR Pick Me routes 2499/2500 and drivers 3656/3657, and staging slows down
+sharply when two runs overlap. So no two test runs of these suites run at the same time.
+
+1. **Shared timetable** (UTC; IST = +5:30), agreed 2026-12-11 (operator repo PR #101):
+
+   | Suite | Slots |
+   |---|---|
+   | Operator | production daily 05:07 · staging smoke Mon–Fri 06:07 · preprod Mon–Fri 07:52 · regression Tue/Thu 08:37 · QA agent Mon/Wed/Fri 10:37 · Pick Me Tue/Thu 11:37 · Pick Me expiry Mon–Fri 16:10 · full suite Sat 06:07 |
+   | Rider | staging Mon/Wed/Fri 06:37 · preprod Mon/Wed/Fri 08:37 · production Mon/Wed/Fri 09:22 · QA agent Mon/Wed/Fri 11:07 · Wed regression: staging 11:37, preprod 12:52 |
+   | Driver app | staging Tue/Thu 06:37 · Pick Me staging Tue/Thu 10:07 · preprod Wed 09:52 · production Fri 09:52 |
+
+2. **One queue** (`.github/scripts/wait_for_env_turn.sh`, the same script in all three repos except for
+   each repo's own workflow names). GitHub starts scheduled runs 5–17 h late on these repos (December
+   2026), so the times alone cannot prevent overlaps. Every test job first waits while any earlier
+   unfinished test run (ordered by start time, then run id) exists in any of the three repos. After
+   90 min (30 min for the QA agent) it goes ahead with a warning in the log, so a failure in a shared Pick
+   Me or dispatch test can be read as a possible overlap. The suite type (smoke / regression) is chosen
+   from the cron that fired (`github.event.schedule`), never from the clock. While the repos are public
+   the job's own `GITHUB_TOKEN` can read the other repos' runs; once they are private, it needs a token
+   with **Actions: read** on all three repos.
 
 Each run posts a **Slack** summary (total / passed / failed / flaky / duration) with a **View Report
 Results** button linking to the custom dashboard published to **GitHub Pages** (per-run URL).
