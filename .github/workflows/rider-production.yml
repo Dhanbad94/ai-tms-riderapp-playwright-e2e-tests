@@ -1,12 +1,13 @@
 name: Rider Tests — Production
 
 on:
-  # Scheduled runs — 3 days/week (Mon/Wed/Fri) 7 AM UTC. Reduced from daily while
+  # Scheduled runs — 3 days/week (Mon/Wed/Fri). Reduced from daily while
   # preproduction is paused (see rider-preproduction.yml). Production runs the
   # ride-free @ui-only UI suite (canCreateRides is false, so any @creates-ride
   # test auto-skips anyway).
   schedule:
-    - cron: '0 7 * * 1,3,5'
+    # Mon/Wed/Fri 09:22 UTC (14:52 IST), shared timetable (README "Scheduled runs")
+    - cron: '22 9 * * 1,3,5'
 
   # Manual trigger
   workflow_dispatch:
@@ -44,6 +45,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write   # needed to push the dashboard to the gh-pages branch
+      actions: read     # wait_for_env_turn.sh lists the runs ahead in the queue
       checks: write
     outputs:
       total: ${{ steps.parse.outputs.total }}
@@ -107,6 +109,15 @@ jobs:
           fi
           echo "type=$TYPE" >> $GITHUB_OUTPUT
           echo "Running: $TYPE tests"
+
+      - name: Wait for earlier test runs (rider, operator, driver app)
+        # One first-come-first-served queue for the rider, operator and driver
+        # app suites: they share the test orgs, Pick Me routes and drivers, and
+        # GitHub starts scheduled runs hours late, so cron spacing alone can't
+        # keep them apart. Gives up after 90 min with a warning.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/wait_for_env_turn.sh "production" 90
 
       - name: Run rider tests
         run: |

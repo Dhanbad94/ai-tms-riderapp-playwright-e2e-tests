@@ -3,10 +3,13 @@ name: Rider Tests — Staging
 on:
   # Scheduled runs — 3 days/week (Mon/Wed/Fri).
   schedule:
-    # Smoke tests: Mon/Wed/Fri 6 AM UTC
-    - cron: '0 6 * * 1,3,5'
-    # Full regression: Wed 8 AM UTC (one comprehensive mid-week run)
-    - cron: '0 8 * * 3'
+    # Slots from the shared operator/rider/driver app timetable (operator repo
+    # PR #101; README "Scheduled runs"). Times alone can't prevent overlaps
+    # (GitHub starts these hours late): the queue step below does.
+    # Smoke tests: Mon/Wed/Fri 06:37 UTC (12:07 IST)
+    - cron: '37 6 * * 1,3,5'
+    # Full regression: Wed 11:37 UTC (17:07 IST; one comprehensive mid-week run)
+    - cron: '37 11 * * 3'
 
   # Manual trigger
   workflow_dispatch:
@@ -48,6 +51,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write   # needed to push the dashboard to the gh-pages branch
+      actions: read     # wait_for_env_turn.sh lists the runs ahead in the queue
       checks: write
     outputs:
       total: ${{ steps.parse.outputs.total }}
@@ -104,10 +108,10 @@ jobs:
         id: test-type
         run: |
           # Pick by the cron that fired (exact), not the clock hour: GitHub can
-          # start scheduled runs late, and a delayed 06:00 smoke would have been
+          # start scheduled runs late, and a delayed 06:37 smoke would have been
           # misread as the long serial regression.
           if [ "${{ github.event_name }}" == "schedule" ]; then
-            if [ "${{ github.event.schedule }}" == "0 8 * * 3" ]; then
+            if [ "${{ github.event.schedule }}" == "37 11 * * 3" ]; then
               TYPE="regression"
             else
               TYPE="smoke"
@@ -117,6 +121,15 @@ jobs:
           fi
           echo "type=$TYPE" >> $GITHUB_OUTPUT
           echo "Running: $TYPE tests"
+
+      - name: Wait for earlier test runs (rider, operator, driver app)
+        # One first-come-first-served queue for the rider, operator and driver
+        # app suites: they share the test orgs, Pick Me routes and drivers, and
+        # GitHub starts scheduled runs hours late, so cron spacing alone can't
+        # keep them apart. Gives up after 90 min with a warning.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/wait_for_env_turn.sh "staging" 90
 
       - name: Run rider tests
         run: |

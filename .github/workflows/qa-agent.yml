@@ -32,10 +32,10 @@ name: QA Agent (report-only)
 #   SLACK_WEBHOOK_URL        already configured; the summary is posted when present
 
 on:
-  # Mon/Wed/Fri 09:30 UTC, after the staging smoke (06:00), production (07:00)
-  # and Wednesday regression (08:00) runs.
+  # Mon/Wed/Fri 11:07 UTC (16:37 IST), after the staging smoke (06:37),
+  # preprod (08:37) and production (09:22) runs (shared timetable, README).
   schedule:
-    - cron: '30 9 * * 1,3,5'
+    - cron: '7 11 * * 1,3,5'
   workflow_dispatch:
     inputs:
       environment:
@@ -65,7 +65,7 @@ jobs:
     runs-on: ubuntu-latest
     # Agent budget is 30 min (QA_AGENT_PROMPT.md hard rule 8); the extra time
     # covers checkout, npm ci and the browser install.
-    timeout-minutes: 45
+    timeout-minutes: 75   # 45 for the agent + up to 30 waiting for the environment
     # An explicit `shell: bash` runs steps with `-eo pipefail`. Without it GitHub
     # uses plain `bash -e`, and `claude ... | tee` reported tee's success even
     # when the agent failed (first real run, 2026-11-26).
@@ -286,6 +286,13 @@ jobs:
             echo "prev_build=$PREV_BUILD"
           } >> "$GITHUB_OUTPUT"
           echo "env=$ENV branch=$BRANCH range=$RANGE ($RANGE_NOTE) build_id=$BUILD_ID prev_build=$PREV_BUILD"
+
+      - name: Wait for earlier test runs (rider, operator, driver app)
+        # One first-come-first-served queue for the rider, operator and driver
+        # app suites (see wait_for_env_turn.sh). Gives up after 30 min here.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/wait_for_env_turn.sh "$ENV" 30
 
       - name: Run QA agent (report-only)
         env:
