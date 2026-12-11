@@ -375,6 +375,22 @@ export class DateTimePicker {
     return await this.gridSlotChips.allTextContents();
   }
 
+  /**
+   * A Grid View slot that will still be accepted when confirmed. On TODAY the
+   * slots API keeps listing the earliest slot right up to the 30-minute lead
+   * time, so confirming it a few seconds later can be refused with "Please
+   * select a time at least 30 minutes from now." and the modal stays open
+   * (preprod 2026-12-09: 6:15 PM still listed at 5:45 PM). Slots are 15
+   * minutes apart, so the second one has that much margin; the first is used
+   * only when it is the only slot offered.
+   */
+  async getConfirmableGridSlotLabel(): Promise<string> {
+    const labels = await this.getGridSlotLabels();
+    const label = labels[1] ?? labels[0];
+    if (!label) throw new Error('Grid View reported no time-slot chips.');
+    return label;
+  }
+
   /** Select a slot in Grid View by its exact visible time label (e.g. "9:00 AM"). */
   async selectGridSlot(label: string) {
     await this.gridSlotChips.filter({ hasText: new RegExp(`^${label}$`) }).first().click();

@@ -51,11 +51,11 @@ test.describe(`Future Booking — Time Picker ${RIDER_TAGS.FUTURE} ${RIDER_TAGS.
     await dateTimePicker.openTimeModal();
     // Ensure Grid View (idempotent — no-op on the new grid-default build, a
     // toggle on the old list-default build still live on production), then pick
-    // the first offered slot explicitly so a time is committed, and confirm —
-    // the modal should close and the Pick-up Time field be populated.
+    // a slot clear of the 30-minute lead time explicitly so a time is
+    // committed, and confirm — the modal should close and the Pick-up Time
+    // field be populated.
     await dateTimePicker.switchToGridView();
-    const labels = await dateTimePicker.getGridSlotLabels();
-    await dateTimePicker.selectGridSlot(labels[0]!);
+    await dateTimePicker.selectGridSlot(await dateTimePicker.getConfirmableGridSlotLabel());
     await dateTimePicker.clickSetPickupTime();
     await expect(dateTimePicker.timeModalHeading).not.toBeVisible({ timeout: 5_000 });
     await expect(dateTimePicker.timeInput).not.toHaveValue('');
@@ -112,8 +112,7 @@ test.describe(`Future Booking — Time Picker ${RIDER_TAGS.FUTURE} ${RIDER_TAGS.
   test('FB_TP_007: Verify that selecting and confirming a time slot in Grid View sets the pick-up time field', async ({ dateTimePicker }) => {
     await dateTimePicker.openTimeModal();
     await dateTimePicker.switchToGridView();
-    const labels = await dateTimePicker.getGridSlotLabels();
-    const label = labels[0]!;
+    const label = await dateTimePicker.getConfirmableGridSlotLabel();
     await dateTimePicker.selectGridSlot(label);
     // Web-first: the "Selected" class is applied a beat after the click; poll
     // rather than read once.
@@ -134,8 +133,7 @@ test.describe(`Future Booking — Time Picker ${RIDER_TAGS.FUTURE} ${RIDER_TAGS.
     // …then back to Grid, pick a slot explicitly, and confirm it commits.
     await dateTimePicker.switchToGridView();
     await expect(dateTimePicker.gridSlotChips.first()).toBeVisible();
-    const labels = await dateTimePicker.getGridSlotLabels();
-    await dateTimePicker.selectGridSlot(labels[0]!);
+    await dateTimePicker.selectGridSlot(await dateTimePicker.getConfirmableGridSlotLabel());
     await dateTimePicker.clickSetPickupTime();
     await expect(dateTimePicker.timeModalHeading).not.toBeVisible({ timeout: 5_000 });
     await expect(dateTimePicker.timeInput).not.toHaveValue('');
