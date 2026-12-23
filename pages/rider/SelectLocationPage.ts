@@ -1,6 +1,7 @@
 import { Page, Locator, Request, Response, expect } from '@playwright/test';
 import { RIDER_TIMEOUTS } from '../../constants';
 import { getRiderConfig } from '../../utils/rider-config';
+import { assertOrgBookingMode, waitForOrgDetails } from '../../utils/org-preflight';
 import { waitForElementStable } from '../../helpers/wait-strategies';
 
 /**
@@ -105,7 +106,12 @@ export class SelectLocationPage {
     let lastError: unknown;
     for (let attempt = 0; attempt < MAX_NAV_ATTEMPTS; attempt++) {
       const failedChunks: string[] = [];
-      const onResponse = (res: Response) => { if (isChunk(res.url()) && res.status() >= 400) failedChunks.push(`${res.status()} ${res.url()}`); };
+      const onResponse = (res: Response) => {
+        if (isChunk(res.url()) && res.status() >= 400) failedChunks.push(`${res.status()} ${res.url()}`);
+      };
+      // The browser asks for organization-details after the form renders, so
+      // start listening now and read it after the render (see org-preflight).
+      const orgDetails = waitForOrgDetails(this.page, id);
       const onFailed = (req: Request) => { if (isChunk(req.url())) failedChunks.push(`failed ${req.url()}`); };
       this.page.on('response', onResponse);
       this.page.on('requestfailed', onFailed);
@@ -113,13 +119,17 @@ export class SelectLocationPage {
         await this.page.goto(url, { waitUntil: 'load' });
         await this.pickupInput.waitFor({ state: 'visible', timeout: RIDER_TIMEOUTS.FORM_LOAD });
         if (failedChunks.length) throw new Error(`App JS failed to load (page not hydrated): ${failedChunks.join(', ')}`);
-        return;
       } catch (err) {
         lastError = err;
+        orgDetails.cancel();
+        continue;
       } finally {
         this.page.off('response', onResponse);
         this.page.off('requestfailed', onFailed);
       }
+      // Rendered. Outside the retry: a wrong org setting is not a flaky load.
+      assertOrgBookingMode(id, await orgDetails.read());
+      return;
     }
     throw lastError;
   }
