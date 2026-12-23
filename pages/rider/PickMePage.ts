@@ -171,18 +171,25 @@ export class PickMePage {
   /**
    * Name of the stop card at rest in view ('' while the carousel is moving).
    * The swiper keeps only the current card in the DOM; mid-slide that card is
-   * still travelling, so only a heading at the resting left edge counts.
+   * still travelling, so only a heading near the resting left edge counts.
    */
   async stopInView(): Promise<string> {
     for (const heading of await this.page.getByRole('heading', { level: 2 }).all()) {
       const box = await heading.boundingBox();
-      if (box && Math.abs(box.x - PickMePage.CARD_LEFT) <= 4) return (await heading.innerText()).trim();
+      if (box && box.x >= PickMePage.CARD_LEFT - 4 && box.x <= PickMePage.CARD_LEFT_MAX) return (await heading.innerText()).trim();
     }
     return '';
   }
 
-  /** Where a resting stop card's heading starts (px), measured on Pixel 7. */
+  /**
+   * Where a resting stop card's heading starts (px), measured on Pixel 7: 39
+   * for a stop on one route. In All Routes a stop shared by several routes has
+   * one route pin per route before its name (62 with two pins, seen 2026-12-23),
+   * so accept up to CARD_LEFT_MAX. Cards the carousel has moved aside start
+   * off-screen (beyond the viewport width or below 0).
+   */
   private static CARD_LEFT = 39;
+  private static CARD_LEFT_MAX = 120;
 
   /**
    * Bring `stopName`'s card into view through the carousel's "Go to slide N"
