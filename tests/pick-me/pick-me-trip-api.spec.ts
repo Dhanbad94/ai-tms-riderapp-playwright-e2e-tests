@@ -104,7 +104,7 @@ test.describe(`Pick Me — the trip ${RIDER_TAGS.FR} ${RIDER_TAGS.PICK_ME} ${RID
     // The mark is checked before the stop: this answers "marked", not "reached".
     const queued = await driver.moveToQueue(uid, 'Automation: vehicle issue');
     expect(queued.code).toBe(400);
-    expect(queued.message).toBe('You have already marked this rider. It cannot be moved to the queue.');
+    expect(queued.message).toBe("You have already marked this rider as Complete. It can't be moved to queue.");
   });
 
   test('@negative PM_TRIP_API_004: Verify that the trip cannot end while a Pick Me rider is not marked picked up or no show', async ({ rider, tripDriver: driver, requestBody, pickMeConfig }) => {
