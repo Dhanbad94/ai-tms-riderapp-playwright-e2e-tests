@@ -73,6 +73,16 @@ export const test = base.extend<PickMeApiFixtures>({
     if (answer.code !== 200) {
       throw new Error(`Pick Me availability failed on ${pickMeConfig.route.name}: HTTP ${answer.httpStatus} code ${answer.code} "${answer.message}"`);
     }
+    // Environment preflight: the suite is written for AUTOFR's resting setting "Any time". Another mode
+    // (e.g. "schedule", seen after the 2026-12-10 staging Settings change) is drift, not a closed route.
+    const mode = answer.response.availability;
+    if (typeof mode === 'string' && mode !== 'any') {
+      throw new Error(
+        `ENVIRONMENT DRIFT on ${getRiderConfig().name}: ${pickMeConfig.orgId} Pick Me availability must be "Any time", ` +
+        `but the API reports "${mode}" on ${pickMeConfig.route.name}. The org's settings were changed; the tests are not ` +
+        'at fault. Ask an admin to set Pick Me availability back to "Any time", then re-run.',
+      );
+    }
     const open = answer.response.open === true;
     testInfo.skip(!open, `Pick Me is closed on ${pickMeConfig.route.name} right now: ${String(answer.response.reason ?? answer.message)} ${String(answer.response.message ?? '')}`.trim());
     await use();
