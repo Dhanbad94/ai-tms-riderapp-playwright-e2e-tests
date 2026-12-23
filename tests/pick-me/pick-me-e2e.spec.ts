@@ -118,14 +118,13 @@ test.describe(`Pick Me — rider and driver end to end ${RIDER_TAGS.FR} ${RIDER_
 
     expect((await driver.moveToQueue(uid, 'Automation: vehicle issue')).code).toBe(200);
     await expect(pickMePage.sheetHeading('Finding You Another Driver')).toBeVisible({ timeout: LIVE_UPDATE });
-    await expect(pickMePage.statusMessage).toHaveText("Your driver canceled. We're searching for a replacement.");
+    await expect(pickMePage.statusMessage).toHaveText("We're looking for a new driver for you.");
     await expect(pickMePage.cancelRideButton, 'the rider can still cancel').toBeVisible();
 
     await cancelQueuedInApp(pickMePage, cancellationDialog, rider, driver, pickMeConfig, uid);
   });
 
   test('PM_E2E_004: Verify that "Finding You Another Driver" no longer names the driver who gave the request back', async ({ page, pickMePage, cancellationDialog, rider, drivers: [driver], pickMeConfig }) => {
-    test.fail(true, 'Rider app keeps showing the old driver after a move to the queue (card fd364741); remove this line when it is fixed');
     const { uid, ownerKey } = await requestThroughApp(page, pickMePage, pickMeConfig, rider);
     expect((await driver.accept(uid)).code).toBe(200);
     await expect(pickMePage.sheetHeading('Driver Assigned')).toBeVisible({ timeout: LIVE_UPDATE });
