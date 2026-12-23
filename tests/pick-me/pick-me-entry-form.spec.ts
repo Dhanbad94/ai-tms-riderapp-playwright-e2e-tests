@@ -230,9 +230,10 @@ test.describe(`Pick Me — Request Pickup and form ${RIDER_TAGS.FR} ${RIDER_TAGS
     // country is sometimes +1 instead of the org's +91 (3 of 7 fresh opens on
     // staging), and the app then saves +1 in the guestDialCode cookie for 7
     // days (countryCode.js falls back to the US when org_data is not stored
-    // yet). Intermittent, so test.fail() cannot track it: fixme until the
-    // finding is decided, then make this a normal test.
-    test.fixme('@negative PM_FORM_013: Verify that on a first visit the phone field opens on the org\'s country (+91)', async ({ pickMePage, pickMeConfig }) => {
+    // yet). Was fixme for that. 2026-12-23: 15/15 passes on staging, no
+    // countryCode.js change since, so a normal test again: a failure here
+    // means the +1 fallback is back.
+    test('@negative PM_FORM_013: Verify that on a first visit the phone field opens on the org\'s country (+91)', async ({ pickMePage, pickMeConfig }) => {
       await pickMePage.goto(pickMeConfig.route.code, { stop: pickMeConfig.onDemandStop.id });
       await pickMePage.openForm(pickMeConfig.onDemandStop.name);
       await expect(pickMePage.phoneDialCode).toHaveText(/^\+91\b/);
