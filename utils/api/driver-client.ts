@@ -270,6 +270,20 @@ export class DriverApiClient {
     return body?.response?.dispatches?.trip_started ?? 0;
   }
 
+  /**
+   * GET /dashboard → shuttle: the shuttle the LOGGED-IN driver holds. An
+   * on-demand trip cannot start without one: /proceed still answers ok and
+   * /update-single-dispatch answers 500 "Something went wrong" (preprod,
+   * 2026-12-25; roadmap card 199efd8b). The driver picks one with
+   * POST /select-shuttle (on-demand; /pick-shuttle is Fixed Route only).
+   */
+  async getShuttle(): Promise<{ assigned: boolean; name: string }> {
+    const res = await untracedRequest.get(`${this.baseUrl}/dashboard`, this.authOptions());
+    const body = await res.json();
+    const shuttle = body?.response?.shuttle ?? {};
+    return { assigned: shuttle.assigned === true, name: shuttle.name ?? '' };
+  }
+
   /** POST /mark-arrived — mark the LOGGED-IN driver as arrived at the next stop. */
   async markArrived(): Promise<ActionResult> {
     const res = await untracedRequest.post(`${this.baseUrl}/mark-arrived`, this.authOptions({}));
