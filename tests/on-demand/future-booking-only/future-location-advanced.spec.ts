@@ -186,7 +186,7 @@ test.describe(`Future Booking — Map Marker Selection ${RIDER_TAGS.MAP} ${RIDER
     // stop list, so switch to the map first (no-op on staging) before the
     // marker is available to click.
     await selectLocationPage.showMapView();
-    const marker = page.locator(`img[alt="${stops.dropoff}"]`).first();
+    const marker = selectLocationPage.stopMarker(stops.dropoff);
     await marker.waitFor({ state: 'visible', timeout: RIDER_TIMEOUTS.STOP_LIST });
     await marker.click();
     const card = page
