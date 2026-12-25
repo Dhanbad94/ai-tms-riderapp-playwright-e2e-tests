@@ -556,6 +556,19 @@ export class SelectLocationPage {
   }
 
   /**
+   * The map marker pin for a stop. The org's map provider decides how it is
+   * drawn: MapTiler/MapLibre renders `img[alt="<stop>"]`, Google Maps renders
+   * `div[role="button"][aria-label="<stop>"]` (live-verified on preprod ODFB
+   * 2026-12-25 after the switch to Google). Match either so the same test runs
+   * on every environment whatever provider it uses.
+   */
+  stopMarker(stopName: string): Locator {
+    return this.page
+      .locator(`img[alt="${stopName}"], [role="button"][aria-label="${stopName}"]`)
+      .first();
+  }
+
+  /**
    * Select a stop by clicking its marker pin directly on the map, rather
    * than from the text stop list. This is a two-step flow, live-verified on
    * staging/ODFB 2026-08-21: clicking a marker opens a swipeable carousel of
@@ -577,7 +590,7 @@ export class SelectLocationPage {
    * avoids acting on the duplicate.
    *
    * Markers that sit close together geographically can visually overlap
-   * (MapLibre GL markers, `maplibregl-marker` divs) — a random stop's marker
+   * (MapLibre GL `maplibregl-marker` divs, and Google Maps marker divs) — a random stop's marker
    * can have a neighboring marker's div intercepting its click area, and the
    * map can also re-center/re-render mid-click (element detaches). Live
    * -confirmed with the real stop layout. `force: true` plus a short retry
@@ -585,7 +598,7 @@ export class SelectLocationPage {
    * class of overlay-intercept/detach issue.
    */
   async selectStopViaMapMarker(stopName: string, buttonTimeout: number = RIDER_TIMEOUTS.STOP_LIST) {
-    const marker = this.page.locator(`img[alt="${stopName}"]`).first();
+    const marker = this.stopMarker(stopName);
     if (!(await marker.isVisible({ timeout: 2_000 }).catch(() => false))) {
       // Switch to the map only when we're actually in the stop-list view — the
       // "View on map" control is then visible. On the default map view (e.g. the
