@@ -102,6 +102,27 @@ async function createRideViaUi(page: Page): Promise<string> {
   return name;
 }
 
+/**
+ * Precondition for the tests that START a trip (DISPATCH_004/005): the assigned
+ * driver must hold a shuttle. Without one the driver API does not start the trip
+ * and does not say why (/proceed answers ok, the per-passenger pickup answers
+ * "Something went wrong"), so check first and fail with the real cause. Runs
+ * before the ride is created, so a misconfigured driver creates no ride.
+ */
+async function expectAssigneeHoldsShuttle(request: APIRequestContext): Promise<void> {
+  const cfg = getDriverApiConfig();
+  const assignee = cfg.drivers[1];
+  expect(assignee, 'assignee driver configured').toBeTruthy();
+  const client = await DriverApiClient.login(request, cfg, assignee!);
+  const shuttle = await client.getShuttle();
+  expect(
+    shuttle.assigned,
+    `assignee driver ${assignee!.driverId} (${assignee!.phone}) holds no shuttle on ${cfg.baseUrl}: ` +
+      'an on-demand trip cannot start without one. Have the driver pick a shuttle ' +
+      '(driver app, or POST /select-shuttle) and rerun.',
+  ).toBe(true);
+}
+
 test.describe(`ASAP Only — Dispatch Lifecycle ${RIDER_TAGS.ASAP} ${RIDER_TAGS.DISPATCH_LIFECYCLE}`, () => {
   // Teardown closure: set once we know the dispatch id, cleared once the scenario
   // reaches its terminal state. If it's still set in afterEach, the scenario
@@ -248,6 +269,7 @@ test.describe(`ASAP Only — Dispatch Lifecycle ${RIDER_TAGS.ASAP} ${RIDER_TAGS.
    * way"/ETA text is driver-GPS (Socket.IO) driven and intentionally not asserted.
    */
   test('@dispatch-lifecycle DISPATCH_004: Verify that the rider tracking screen updates correctly through submit, assign, start, and complete', async ({ page, request }) => {
+    await expectAssigneeHoldsShuttle(request);
     const cfg = getDriverApiConfig();
     const [assigner, assignee] = cfg.drivers;
 
@@ -317,6 +339,7 @@ test.describe(`ASAP Only — Dispatch Lifecycle ${RIDER_TAGS.ASAP} ${RIDER_TAGS.
    * shared, congested stops — see investigation notes).
    */
   test('@dispatch-lifecycle DISPATCH_005: Verify that a per-passenger pickup starts the trip and the ride can then be dropped off and completed', async ({ page, request }) => {
+    await expectAssigneeHoldsShuttle(request);
     const cfg = getDriverApiConfig();
     const [assigner, assignee] = cfg.drivers;
 
