@@ -166,7 +166,7 @@ GitHub Actions workflows in `.github/workflows/`:
 | `playwright.yml` | push / PR / manual | PR validation (staging smoke) |
 | `rider-staging.yml` | Mon/Wed/Fri 06:37 (smoke) · Wed 11:37 (regression) · manual | staging |
 | `rider-preproduction.yml` | Mon/Wed/Fri 08:37 (smoke) · Wed 12:52 (regression) · manual | preproduction (full suite, own DB) |
-| `rider-production.yml` | Mon/Wed/Fri 09:22 · manual | production — `@ui-only \| @prod` |
+| `rider-production.yml` | Sun/Tue/Thu 22:37 · manual; only starts 00:00–04:59 US Eastern | production — `@ui-only \| @prod`, 1 worker |
 | `qa-agent.yml` | Mon/Wed/Fri 11:07 · manual | report-only QA agent (staging by default) |
 
 ### Scheduled runs: one test run at a time across the three suites
@@ -179,8 +179,8 @@ sharply when two runs overlap. So no two test runs of these suites run at the sa
 
    | Suite | Slots |
    |---|---|
-   | Operator | production daily 05:07 · staging smoke Mon–Fri 06:07 · preprod Mon–Fri 07:52 · regression Tue/Thu 08:37 · QA agent Mon/Wed/Fri 10:37 · Pick Me Tue/Thu 11:37 · Pick Me expiry Mon–Fri 16:10 · full suite Sat 06:07 |
-   | Rider | staging Mon/Wed/Fri 06:37 · preprod Mon/Wed/Fri 08:37 · production Mon/Wed/Fri 09:22 · QA agent Mon/Wed/Fri 11:07 · Wed regression: staging 11:37, preprod 12:52 |
+   | Operator | production daily 00:07 · staging smoke Mon–Fri 06:07 · preprod Mon–Fri 07:52 · regression Tue/Thu 08:37 · QA agent Mon/Wed/Fri 10:37 · Pick Me Tue/Thu 11:37 · Pick Me expiry Mon–Fri 16:10 · full suite Sat 06:07 |
+   | Rider | staging Mon/Wed/Fri 06:37 · preprod Mon/Wed/Fri 08:37 · production Sun/Tue/Thu 22:37 · QA agent Mon/Wed/Fri 11:07 · Wed regression: staging 11:37, preprod 12:52 |
    | Driver app | staging Tue/Thu 06:37 · Pick Me staging Tue/Thu 10:07 · preprod Wed 09:52 · production Fri 09:52 |
 
 2. **One queue** (`.github/scripts/wait_for_env_turn.sh`, the same script in all three repos except for
