@@ -16,7 +16,7 @@
  *   POST /new-start-trip             {route_id, shuttle_id, serial_number, trip_id, service_date}
  *   POST /run-stop-progress          {operation_id, stop_id, occurrence, event: arrived|departed}
  *   POST /pickup-status              {request_id, pickup_status: 1 picked up | 0 no show}
- *   POST /end-trip                   {route_id} (refused while a Pick Me rider is unmarked)
+ *   POST /end-trip                   {route_id} (staging no longer refuses it while a Pick Me rider is unmarked)
  *
  * The driver app picks a shuttle BEFORE starting a trip; skipping that makes
  * end-trip answer 500 and the rider sees no shuttle, so startTrip() does both.
@@ -233,7 +233,7 @@ export class PickMeDriverClient {
 
   /**
    * Cleanup: end this driver's open trip on `routeId`, if any. Riders still
-   * unmarked are marked no-show first (end-trip refuses otherwise). Safe to
+   * unmarked are marked no-show first where end-trip refuses because of them. Safe to
    * call when no trip is running.
    */
   async finishOpenTrip(routeId: number): Promise<void> {

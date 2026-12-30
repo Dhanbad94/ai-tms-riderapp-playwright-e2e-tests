@@ -10,7 +10,7 @@ import { RIDER_TAGS } from '../../constants';
  * Real staging APIs, org AUTOFR, route 2499: each test REALLY starts and ends
  * a trip with an automation driver and one of the org's shuttles. The
  * tripDriver fixture ends any trip still open after the test (riders left
- * unmarked become no-show), and every request is checked closed. Runs in the
+ * unmarked end as unconfirmed or no-show), and every request is checked closed. Runs in the
  * serialized rider-creates-ride project.
  */
 
@@ -107,17 +107,17 @@ test.describe(`Pick Me — the trip ${RIDER_TAGS.FR} ${RIDER_TAGS.PICK_ME} ${RID
     expect(queued.message).toBe("You have already marked this rider as Complete. It can't be moved to queue.");
   });
 
-  test('@negative PM_TRIP_API_004: Verify that the trip cannot end while a Pick Me rider is not marked picked up or no show', async ({ rider, tripDriver: driver, requestBody, pickMeConfig }) => {
+  // Until 2026-12-23 end-trip was refused here ("1 Pick Me request is pending…"). Since the missed-pickup change a
+  // trip is not held for an unmarked rider (confirmed as intended, 2026-12-30).
+  test('PM_TRIP_API_004: Verify that the trip can end while an accepted Pick Me rider is not marked, and the rider reads the pickup as unconfirmed', async ({ rider, tripDriver: driver, requestBody, pickMeConfig }) => {
     const uid = String((await rider.create(requestBody())).response.uid);
     const accepted = await driver.accept(uid);
     await driver.startTrip(pickMeConfig.route.id, accepted.response.trip_id as number | null, accepted.response.service_date as string | null);
 
-    const refused = await driver.endTrip(pickMeConfig.route.id);
-    expect(refused.code).toBe(400);
-    expect(refused.message).toBe('1 Pick Me request is pending. Mark every rider picked up or no show before ending the trip.');
-    expect(refused.response).toMatchObject({ pending_count: 1 });
-    const pending = refused.response.pending_pick_me as { request_id: string; stop_id: number }[];
-    expect(pending.map((p) => [p.request_id, p.stop_id]), 'names the rider and their stop').toEqual([[uid, pickMeConfig.onDemandStop.id]]);
+    const ended = await driver.endTrip(pickMeConfig.route.id);
+    expect(ended.code, ended.message).toBe(200);
+    await expect.poll(async () => (await rider.read(uid)).response.pickup_state,
+      { message: 'the rider API reads the pickup as unconfirmed', timeout: 30_000 }).toBe('unconfirmed');
   });
 
   test('PM_TRIP_API_005: Verify the no-show: the driver marks the rider not found at the stop and the trip can end', async ({ rider, tripDriver: driver, requestBody, pickMeConfig }) => {

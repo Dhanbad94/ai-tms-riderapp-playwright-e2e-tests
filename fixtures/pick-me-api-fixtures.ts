@@ -100,7 +100,7 @@ export const test = base.extend<PickMeApiFixtures>({
   },
 
   // The first driver, for tests that start a trip: after the test any trip
-  // still open on the route is ended (riders left unmarked become no-show),
+  // still open on the route is ended (riders left unmarked end as unconfirmed or no-show),
   // accepted requests go back to the queue and the shuttle is given back.
   // The same runs before the test, so one interrupted test cannot fail the
   // ones after it.
