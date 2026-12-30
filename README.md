@@ -164,10 +164,10 @@ GitHub Actions workflows in `.github/workflows/`:
 | Workflow | Trigger (UTC) | Runs |
 |---|---|---|
 | `playwright.yml` | push / PR / manual | PR validation (staging smoke) |
-| `rider-staging.yml` | Sun/Tue/Thu 21:07 (smoke) · Tue 23:07 (regression) · manual; scheduled runs only start 09:00–15:59 IST | staging |
-| `rider-preproduction.yml` | Sun/Tue/Thu 21:22 (smoke) · Thu 23:07 (regression) · manual; scheduled runs only start 09:00–15:59 IST | preproduction (full suite, own DB) |
-| `rider-production.yml` | Sun/Tue/Thu 22:37 · manual; only starts 00:00–04:59 US Eastern; switched off for now | production — `@ui-only \| @prod`, 1 worker |
-| `qa-agent.yml` | Sun/Tue/Thu 21:37 · manual; scheduled runs only start 09:00–15:59 IST | report-only QA agent (staging by default) |
+| `rider-staging.yml` | Sun/Tue/Thu 21:07 (smoke) · Sat 21:07 (regression) · manual; scheduled runs only start 09:00–15:59 IST | staging |
+| `rider-preproduction.yml` | Sun/Tue/Thu 21:22 (smoke) · Sat 23:22 (regression) · manual; scheduled runs only start 09:00–15:59 IST | preproduction (full suite, own DB) |
+| `rider-production.yml` | Sun/Tue/Thu 22:32 · manual; only starts 00:00–04:59 US Eastern; switched off for now | production — `@ui-only \| @prod`, 1 worker |
+| `qa-agent.yml` | Sun/Tue/Thu 22:52 · manual; scheduled runs only start 09:00–15:59 IST | report-only QA agent (staging by default) |
 
 ### Scheduled runs: one test run at a time across the three suites
 
@@ -175,13 +175,13 @@ The rider, operator (`ai-tms-playwright-e2e-tests`) and driver app (`tms-drivera
 share the test orgs, the AUTOFR Pick Me routes 2499/2500 and drivers 3656/3657, and staging slows down
 sharply when two runs overlap. So no two test runs of these suites run at the same time.
 
-1. **Shared timetable** (UTC; IST = +5:30), agreed 2026-12-11 (operator repo PR #101):
+1. **Shared timetable** (UTC; IST = +5:30), changed 2026-12-30 so that every run lands in India daytime:
 
    | Suite | Slots |
    |---|---|
-   | Operator | production daily 00:07 · staging smoke Mon–Fri 06:07 · preprod Mon–Fri 07:52 · regression Tue/Thu 08:37 · QA agent Mon/Wed/Fri 10:37 · Pick Me Tue/Thu 11:37 · Pick Me expiry Mon–Fri 16:10 · full suite Sat 06:07 |
-   | Rider | staging Sun/Tue/Thu 21:07 · preprod Sun/Tue/Thu 21:22 · QA agent Sun/Tue/Thu 21:37 · production Sun/Tue/Thu 22:37 · regression: staging Tue 23:07, preprod Thu 23:07 |
-   | Driver app | staging Tue/Thu 06:37 · Pick Me staging Tue/Thu 10:07 · preprod Wed 09:52 · production Fri 09:52 |
+   | Operator | staging smoke Sun–Thu 21:32 · preprod Sun–Thu 21:42 · regression Mon/Wed 22:27 · Pick Me Mon/Wed 23:12 · QA agent Sun/Tue/Thu 23:42 · production daily 00:07 · full suite Fri 21:07 · Pick Me expiry Mon–Fri 16:10 |
+   | Rider | staging Sun/Tue/Thu 21:07 · preprod Sun/Tue/Thu 21:22 · production Sun/Tue/Thu 22:32 · QA agent Sun/Tue/Thu 22:52 · regression Sat: staging 21:07, preprod 23:22 |
+   | Driver app | staging Mon/Wed 21:02 · Pick Me staging Mon/Wed 23:52 · production Fri 22:32 · preprod Fri 23:02 |
 
    The rider staging, preprod and QA agent slots are set for **India daytime** (US night), so the runs
    don't load the PHP server in US working hours. GitHub starts them about 6.5–11 h late, so a slot on
@@ -190,10 +190,10 @@ sharply when two runs overlap. So no two test runs of these suites run at the sa
    scheduled run outside 09:00–15:59 IST is skipped and posts nothing to Slack. Manual runs are not
    restricted.
 
-   The rider slots run in this order so that each run is over before the next slot (usual length):
-   staging smoke 10 min, preprod smoke 5, QA agent 7–47, production 10, then the long regression (1–2 h)
-   last. Production uses its own window, `.github/scripts/us_night_window.sh` (00:00–04:59 US Eastern,
-   manual runs included).
+   Each slot starts after the usual end of the one before, across the three suites (full table with run
+   lengths: operator repo, `.github/workflows/README.md`). The two long rider regressions run on Sunday
+   (IST), when nothing else does. Production uses its own window, `.github/scripts/us_night_window.sh`
+   (00:00–04:59 US Eastern, manual runs included).
 
 2. **One queue** (`.github/scripts/wait_for_env_turn.sh`, the same script in all three repos except for
    each repo's own workflow names). GitHub starts scheduled runs 5–17 h late on these repos (December

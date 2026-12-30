@@ -6,10 +6,10 @@ on:
   # ride-free @ui-only UI suite (canCreateRides is false, so any @creates-ride
   # test auto-skips anyway).
   schedule:
-    # Sun/Tue/Thu 22:37 UTC (Mon/Wed/Fri 04:07 IST), shared timetable (README
+    # Sun/Tue/Thu 22:32 UTC (Mon/Wed/Fri 04:02 IST), shared timetable (README
     # "Scheduled runs"). GitHub starts it about 6.5-11 h late, so it lands in the
     # US night window (us_night_window.sh); an on-time start is skipped.
-    - cron: '37 22 * * 0,2,4'
+    - cron: '32 22 * * 0,2,4'
 
   # Manual trigger
   workflow_dispatch:

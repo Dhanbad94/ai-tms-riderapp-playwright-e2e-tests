@@ -32,11 +32,11 @@ name: QA Agent (report-only)
 #   SLACK_WEBHOOK_URL        already configured; the summary is posted when present
 
 on:
-  # For Mon/Wed/Fri: Sun/Tue/Thu 21:37 UTC, behind the staging (21:07) and
+  # For Mon/Wed/Fri: Sun/Tue/Thu 22:52 UTC, behind the staging (21:07) and
   # preprod (21:22) smoke. GitHub starts it about 6.5-11 h late, so it lands in
   # India daytime; india_day_window.sh skips a start outside 09:00-15:59 IST.
   schedule:
-    - cron: '37 21 * * 0,2,4'
+    - cron: '52 22 * * 0,2,4'
   workflow_dispatch:
     inputs:
       environment:
