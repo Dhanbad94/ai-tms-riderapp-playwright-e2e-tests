@@ -91,7 +91,7 @@ export class GuestFormSection {
 
   /** Select riders from MUI dropdown (skips if not visible — already on location page) */
   async selectRiders(count: number) {
-    const isVisible = await this.ridersDropdown.isVisible({ timeout: 2_000 }).catch(() => false);
+    const isVisible = await this.ridersDropdown.isVisible().catch(() => false);
     if (!isVisible) return;
     await this.ridersDropdown.scrollIntoViewIfNeeded();
     await this.ridersDropdown.evaluate((el) => el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })));
@@ -218,7 +218,7 @@ export class GuestFormSection {
   /** Check if riders dropdown has validation error */
   async hasRidersError(): Promise<boolean> {
     const riderDrop = this.page.locator('.rider-drop');
-    if (!(await riderDrop.isVisible({ timeout: 1_000 }).catch(() => false))) return false;
+    if (!(await riderDrop.isVisible().catch(() => false))) return false;
     const classes = await riderDrop.getAttribute('class') ?? '';
     return classes.includes('borderError');
   }

@@ -23,7 +23,7 @@ async function submitCancelAndOpenFeedback(page: import('@playwright/test').Page
   await gf.fillRequiredFields();
   await gf.submitAndAwaitTracking();
   const closeBtn = page.locator('[aria-label="Close"], button:has-text("×")').first();
-  if (await closeBtn.isVisible({ timeout: 2_000 }).catch(() => false)) await closeBtn.click();
+  if (await closeBtn.isVisible().catch(() => false)) await closeBtn.click();
   await page.getByRole("heading").first().waitFor({ state: "visible", timeout: 15_000 });
 
   await new ConfirmationPage(page).clickCancelRide();
@@ -199,17 +199,14 @@ test.describe(`ASAP Only — Feedback After Cancel ${RIDER_TAGS.ASAP} ${RIDER_TA
     await feedbackModal.submitWithRating('happy');
     await feedbackModal.verifyThankYouScreen();
     await page.getByRole('button', { name: /Request Again/i }).click();
-    await page.waitForURL((url) => !url.href.includes("/j/"), { timeout: 15_000 }).catch(() => {});
-    expect(page.url()).toMatch(/\/a\/|trackmyshuttle\.com\/?$/);
+    await expect(page).toHaveURL(/\/a\/|trackmyshuttle\.com\/?$/, { timeout: 15_000 });
   });
 
   test('FB_020: Verify that using the browser back button does not leave the thank-you screen', async ({ page, feedbackModal }) => {
     await submitCancelAndOpenFeedback(page);
     await feedbackModal.submitWithRating('happy');
     await feedbackModal.verifyThankYouScreen();
-    await page.goBack().catch(() => {});
-    const still = await page.getByText('Thank you for your feedback!').isVisible().catch(() => false);
-    const reqAgain = await page.getByRole('button', { name: /Request Again/i }).isVisible().catch(() => false);
-    expect(still || reqAgain).toBe(true);
+    await page.goBack();
+    await expect(page.getByText('Thank you for your feedback!').or(page.getByRole('button', { name: /Request Again/i })).first()).toBeVisible();
   });
 });

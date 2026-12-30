@@ -24,6 +24,9 @@ export class SelectLocationPage {
   readonly goBackCancelBtn: Locator;
   readonly notFoundMessage: Locator;
   readonly ridersDropdown: Locator;
+  /** Shown when the browser refuses the rider's location. */
+  readonly locationDeniedHeading: Locator;
+  readonly locationDeniedClose: Locator;
   readonly ridersLabel: Locator;
   readonly mapThemeButton: Locator;
   readonly mapThemeDialogHeading: Locator;
@@ -65,6 +68,8 @@ export class SelectLocationPage {
     this.goBackCancelBtn = page.getByRole('button', { name: /Cancel/i });
     this.notFoundMessage = page.getByText(/not found in the defined service area/i);
     this.ridersDropdown = page.locator('#demo-simple-select');
+    this.locationDeniedHeading = page.getByRole('heading', { name: 'Please enable Location Permission' });
+    this.locationDeniedClose = page.getByRole('button', { name: 'Got IT' });
     this.ridersLabel = page.getByText(/No\. of Riders/i);
     // Two icon buttons share this CSS-module class next to the map — no
     // aria-label/testid on either (stopsCard.js:248-269), so position is the
@@ -244,8 +249,15 @@ export class SelectLocationPage {
   }
 
   /** Click "Confirm Location" / "Next". Selects riders if dropdown is inline. */
+  /** Open the riders dropdown (MUI opens it on mousedown; a plain click is unreliable on it). */
+  async openRidersDropdown() {
+    await expect(this.ridersDropdown).toBeVisible({ timeout: RIDER_TIMEOUTS.FORM_LOAD });
+    await this.ridersDropdown.scrollIntoViewIfNeeded();
+    await this.ridersDropdown.evaluate((el) => el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })));
+  }
+
   async clickConfirm() {
-    if (await this.ridersDropdown.isVisible({ timeout: 2_000 }).catch(() => false)) {
+    if (await this.ridersDropdown.isVisible().catch(() => false)) {
       await this.ridersDropdown.scrollIntoViewIfNeeded();
       // MUI Select: click({ force: true }) to bypass fixed-position overlay
       await this.ridersDropdown.evaluate((el) => el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })));
@@ -455,7 +467,7 @@ export class SelectLocationPage {
   /** Clear search text from the focused input */
   async clearSearch() {
     const clearIcon = this.page.locator('img[alt="clear"]').first();
-    if (await clearIcon.isVisible({ timeout: 2_000 }).catch(() => false)) {
+    if (await clearIcon.isVisible().catch(() => false)) {
       await clearIcon.click();
     }
   }
@@ -471,7 +483,7 @@ export class SelectLocationPage {
    * clicked. No-op when the list is already showing (toggle absent).
    */
   async showStopList() {
-    if (await this.viewStopListBtn.isVisible({ timeout: 3_000 }).catch(() => false)) {
+    if (await this.viewStopListBtn.isVisible().catch(() => false)) {
       await this.viewStopListBtn.click();
       await this.page.locator('h4:visible').first()
         .waitFor({ state: 'visible', timeout: RIDER_TIMEOUTS.STOP_LIST }).catch(() => {});
@@ -488,7 +500,7 @@ export class SelectLocationPage {
    * this never toggles a map-first build into the list.
    */
   async showMapView() {
-    if (await this.viewOnMapBtn.isVisible({ timeout: 3_000 }).catch(() => false)) {
+    if (await this.viewOnMapBtn.isVisible().catch(() => false)) {
       await this.viewOnMapBtn.click();
       // Wait on the provider-agnostic accessible Map region — ASAP renders
       // Google Maps on preprod/prod but MapTiler on staging, so a MapLibre
@@ -521,28 +533,6 @@ export class SelectLocationPage {
     await this.useCurrentLocationBtn.click();
   }
 
-  /** Check if the location permission dialog is visible */
-  async isLocationPermissionDialogVisible(): Promise<boolean> {
-    const dialog = this.page.getByText(/View your location|location on Map/i);
-    return await dialog.isVisible({ timeout: 3_000 }).catch(() => false);
-  }
-
-  /** Click "Allow" on the location permission dialog */
-  async allowLocationPermission() {
-    await this.page.getByRole('button', { name: /Allow/i }).click();
-  }
-
-  /** Click "Not Now" on the location permission dialog */
-  async denyLocationPermission() {
-    await this.page.getByRole('button', { name: /Not Now/i }).click();
-  }
-
-  /** Check if the location denied modal is visible */
-  async isLocationDeniedModalVisible(): Promise<boolean> {
-    const denied = this.page.getByText(/location.*denied|enable.*location|browser.*settings/i);
-    return await denied.isVisible({ timeout: 3_000 }).catch(() => false);
-  }
-
   /**
    * Check if the map container is visible (after "View on map" or stop
    * selection). The map is MapTiler/OpenStreetMap on this app (confirmed
@@ -552,7 +542,7 @@ export class SelectLocationPage {
    * and does not apply here).
    */
   async isMapVisible(): Promise<boolean> {
-    return await this.page.getByRole('region', { name: 'Map' }).isVisible({ timeout: 5_000 }).catch(() => false);
+    return await this.page.getByRole('region', { name: 'Map' }).isVisible().catch(() => false);
   }
 
   /**
@@ -599,7 +589,7 @@ export class SelectLocationPage {
    */
   async selectStopViaMapMarker(stopName: string, buttonTimeout: number = RIDER_TIMEOUTS.STOP_LIST) {
     const marker = this.stopMarker(stopName);
-    if (!(await marker.isVisible({ timeout: 2_000 }).catch(() => false))) {
+    if (!(await marker.isVisible().catch(() => false))) {
       // Switch to the map only when we're actually in the stop-list view — the
       // "View on map" control is then visible. On the default map view (e.g. the
       // first selection) that control exists but is hidden (the app keeps both

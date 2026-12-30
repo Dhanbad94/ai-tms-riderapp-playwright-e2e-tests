@@ -5,6 +5,7 @@ import { SelectLocationPage } from '../../../pages/rider/SelectLocationPage';
 import { DateTimePicker } from '../../../pages/rider/DateTimePicker';
 import { FutureGuestFormSection } from '../../../pages/rider/FutureGuestFormSection';
 import { CancellationDialog } from '../../../pages/rider/CancellationDialog';
+import { gotoHydrated } from '../../../helpers/goto-hydrated';
 
 /**
  * Future Booking — Feedback After Cancellation.
@@ -74,7 +75,7 @@ async function submitCancelAndOpenFeedback(page: import('@playwright/test').Page
 /** Reuse the suite's single shared cancelled ride — for modal-UI tests that
  *  only view/interact and never submit. Re-opens the modal fresh each time. */
 async function openFeedbackOnSharedRide(page: import('@playwright/test').Page): Promise<void> {
-  await page.goto(sharedFeedbackUrl, { waitUntil: 'domcontentloaded' });
+  await gotoHydrated(page, sharedFeedbackUrl, page.getByRole('heading').first(), RIDER_TIMEOUTS.CONFIRMATION);
   await openFeedbackModal(page);
 }
 
@@ -268,8 +269,7 @@ test.describe(`Future Booking — Feedback After Cancel ${RIDER_TAGS.FUTURE} ${R
     await feedbackModal.submitWithRating('happy');
     await feedbackModal.verifyThankYouScreen();
     await page.getByRole('button', { name: /Request Again/i }).click();
-    await page.waitForURL((url) => !url.href.includes('/j/'), { timeout: 15_000 }).catch(() => {});
-    expect(page.url()).toMatch(/\/a\/|trackmyshuttle\.com\/?$/);
+    await expect(page).toHaveURL(/\/a\/|trackmyshuttle\.com\/?$/, { timeout: 15_000 });
   });
 
   /** Verify that using the browser's Back button from the Thank You screen doesn't lose the completed state. */
@@ -277,9 +277,7 @@ test.describe(`Future Booking — Feedback After Cancel ${RIDER_TAGS.FUTURE} ${R
     await submitCancelAndOpenFeedback(page);
     await feedbackModal.submitWithRating('happy');
     await feedbackModal.verifyThankYouScreen();
-    await page.goBack().catch(() => {});
-    const still = await page.getByText('Thank you for your feedback!').isVisible().catch(() => false);
-    const reqAgain = await page.getByRole('button', { name: /Request Again/i }).isVisible().catch(() => false);
-    expect(still || reqAgain).toBe(true);
+    await page.goBack();
+    await expect(page.getByText('Thank you for your feedback!').or(page.getByRole('button', { name: /Request Again/i })).first()).toBeVisible();
   });
 });

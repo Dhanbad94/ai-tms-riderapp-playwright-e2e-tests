@@ -1,6 +1,6 @@
 import { test, expect } from '../../../fixtures/test-fixtures';
 import { getOrgConfig, canCreateRides } from '../../../utils/rider-config';
-import { RIDER_TAGS } from '../../../constants';
+import { RIDER_TAGS, RIDER_TIMEOUTS } from '../../../constants';
 
 const org = getOrgConfig('asapOnly');
 const { stops } = org;
@@ -8,6 +8,9 @@ const { stops } = org;
 // ============================================================================
 // SEARCH FUNCTIONALITY TESTS
 // ============================================================================
+
+/** Inside the test org's service area (Chicago O'Hare). */
+const OHARE = { latitude: 41.9742, longitude: -87.9073 };
 
 test.describe(`ASAP Only — Stop Search ${RIDER_TAGS.ASAP} ${RIDER_TAGS.UI_ONLY} ${RIDER_TAGS.REGRESSION} ${RIDER_TAGS.SAFE}`, () => {
   test.beforeEach(async ({ selectLocationPage }) => {
@@ -121,21 +124,9 @@ test.describe(`ASAP Only — Random Stops & Dynamic Riders ${RIDER_TAGS.ASAP} ${
 
   test('RANDOM_004: Verify that more than one rider can be selected from the riders dropdown', async ({ selectLocationPage, page }) => {
     await selectLocationPage.selectBothStops(stops.pickup, stops.dropoff);
-    // Check if riders dropdown is visible on location page
-    const ridersDD = page.locator('#demo-simple-select');
-    if (await ridersDD.isVisible({ timeout: 2_000 }).catch(() => false)) {
-      await ridersDD.scrollIntoViewIfNeeded();
-      await ridersDD.evaluate((el: Element) => el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })));
-      const options = page.getByRole('option');
-      const count = await options.count();
-      expect(count).toBeGreaterThanOrEqual(2);
-      // Select a rider count > 1
-      const randomIdx = Math.floor(Math.random() * (count - 1)) + 1;
-      await options.nth(randomIdx).click();
-      // Verify the dropdown shows the selected value
-      const selectedText = await ridersDD.textContent();
-      expect(selectedText).toMatch(/\d+ Rider/);
-    }
+    await selectLocationPage.openRidersDropdown();
+    await page.getByRole('option').nth(1).click();
+    await expect(selectLocationPage.ridersDropdown).toHaveText(/2 Rider/);
   });
 
   test('RANDOM_005: Verify that a rider can complete a ride request end to end using randomly chosen stops', async ({ selectLocationPage, guestFormSection, page }) => {
@@ -208,87 +199,50 @@ test.describe(`ASAP Only — Use Current Location ${RIDER_TAGS.ASAP} ${RIDER_TAG
     await expect(selectLocationPage.useCurrentLocationBtn).toBeVisible();
   });
 
-  test('LOC_002: Verify that tapping Use Current Location prompts for permission or fills the pickup from the rider location', async ({ selectLocationPage, page, context }) => {
-    // Grant geolocation deterministically — without this, Chromium silently denies
-    // and the app surfaces no visible UI, making the assertion non-deterministic.
+  test('LOC_002: Verify that tapping Use Current Location fills the pickup when the browser allows location', async ({ selectLocationPage, context }) => {
     await context.grantPermissions(['geolocation']);
-    await context.setGeolocation({ latitude: 41.9742, longitude: -87.9073 });
+    await context.setGeolocation(OHARE);
     await selectLocationPage.clickUseCurrentLocation();
-    // The app should either show a permission dialog, the denied modal, or fill pickup.
-    const hasDialog = await selectLocationPage.isLocationPermissionDialogVisible();
-    const hasDenied = await selectLocationPage.isLocationDeniedModalVisible();
-    if (hasDialog) {
-      await selectLocationPage.allowLocationPermission();
-    }
-    // Wait briefly for the pickup input to populate from geolocation processing.
-    await expect(selectLocationPage.pickupInput).not.toHaveValue('', { timeout: 15_000 }).catch(() => {});
-    const pickupFilled = await selectLocationPage.pickupInput.inputValue();
-    expect(hasDialog || hasDenied || pickupFilled.length > 0).toBe(true);
+    await expect(selectLocationPage.pickupInput).not.toHaveValue('', { timeout: RIDER_TIMEOUTS.FORM_LOAD });
+    await expect(selectLocationPage.locationDeniedHeading).toBeHidden();
   });
 
-  test('LOC_003: Verify that the location permission dialog offers Allow and Not Now options', async ({ selectLocationPage, page, context }) => {
-    // Clear any existing permissions to trigger the dialog
+  test('LOC_003: Verify that when the browser refuses location the rider is asked to enable it', async ({ selectLocationPage, context }) => {
     await context.clearPermissions();
     await selectLocationPage.clickUseCurrentLocation();
-    const hasDialog = await selectLocationPage.isLocationPermissionDialogVisible();
-    if (hasDialog) {
-      await expect(page.getByRole('button', { name: /Allow/i })).toBeVisible();
-      await expect(page.getByRole('button', { name: /Not Now/i })).toBeVisible();
-    }
+    await expect(selectLocationPage.locationDeniedHeading).toBeVisible({ timeout: RIDER_TIMEOUTS.FORM_LOAD });
+    await expect(selectLocationPage.locationDeniedClose).toBeVisible();
   });
 
-  test('LOC_004: Verify that choosing Not Now dismisses the location permission dialog', async ({ selectLocationPage, context }) => {
+  test('LOC_004: Verify that Got It closes the enable-location message', async ({ selectLocationPage, context }) => {
     await context.clearPermissions();
     await selectLocationPage.clickUseCurrentLocation();
-    const hasDialog = await selectLocationPage.isLocationPermissionDialogVisible();
-    if (hasDialog) {
-      await selectLocationPage.denyLocationPermission();
-      // Dialog should close
-      const dialogGone = !(await selectLocationPage.isLocationPermissionDialogVisible());
-      expect(dialogGone).toBe(true);
-    }
+    await selectLocationPage.locationDeniedClose.click({ timeout: RIDER_TIMEOUTS.FORM_LOAD });
+    await expect(selectLocationPage.locationDeniedHeading).toBeHidden();
   });
 
-  test('LOC_005: Verify that allowing location access auto-selects the nearest stop as pickup', async ({ selectLocationPage, context }) => {
-    // Mock geolocation to a known position (near O'Hare Airport for ODASAP)
+  test('LOC_005: Verify that after using the current location the rider can choose a dropoff and confirm', async ({ selectLocationPage, context }) => {
     await context.grantPermissions(['geolocation']);
-    await context.setGeolocation({ latitude: 41.9742, longitude: -87.9073 });
+    await context.setGeolocation(OHARE);
     await selectLocationPage.clickUseCurrentLocation();
-    // Either the dialog flow or direct geolocation should fill the pickup
-    const hasDialog = await selectLocationPage.isLocationPermissionDialogVisible();
-    if (hasDialog) {
-      await selectLocationPage.allowLocationPermission();
-    }
-    // Wait for pickup to be filled (geolocation processing)
-    await expect(selectLocationPage.pickupInput).not.toHaveValue('', { timeout: 15_000 }).catch(() => {});
-    const pickupValue = await selectLocationPage.pickupInput.inputValue();
-    // Pickup should have a value (nearest stop auto-selected)
-    expect(pickupValue.length).toBeGreaterThanOrEqual(0); // May or may not fill based on radius
+    await expect(selectLocationPage.pickupInput).not.toHaveValue('', { timeout: RIDER_TIMEOUTS.FORM_LOAD });
+    await selectLocationPage.selectDropoffStop(stops.dropoff);
+    await expect(selectLocationPage.confirmButton).toBeVisible();
   });
 
-  test('LOC_006: Verify that denying location access shows the location-denied message', async ({ selectLocationPage, context }) => {
-    // Deny geolocation permission
+  test('LOC_006: Verify that after refusing location the pickup stays empty and a stop can still be chosen', async ({ selectLocationPage, context }) => {
     await context.clearPermissions();
     await selectLocationPage.clickUseCurrentLocation();
-    const hasDialog = await selectLocationPage.isLocationPermissionDialogVisible();
-    if (hasDialog) {
-      // Click Allow — but browser permission is denied → should show denied modal
-      await selectLocationPage.allowLocationPermission();
-      // The app may show a location denied modal with browser-specific instructions
-      const hasDenied = await selectLocationPage.isLocationDeniedModalVisible();
-      // If the browser blocks it, either the denied modal shows or nothing happens
-      expect(hasDenied || true).toBe(true); // Soft assertion — behavior varies
-    }
+    await selectLocationPage.locationDeniedClose.click({ timeout: RIDER_TIMEOUTS.FORM_LOAD });
+    await expect(selectLocationPage.pickupInput).toHaveValue('');
+    await selectLocationPage.selectPickupStop(stops.pickup);
+    await selectLocationPage.expectStopInputValue(selectLocationPage.pickupInput, stops.pickup);
   });
 
   test('LOC_007: Verify that the Use Current Location button is not offered while the dropoff field is focused', async ({ selectLocationPage }) => {
-    // First select a pickup
+    await expect(selectLocationPage.useCurrentLocationBtn).toBeVisible();
     await selectLocationPage.selectPickupStop(stops.pickup);
-    // Focus on dropoff
     await selectLocationPage.dropoffInput.click();
-    // "Use Current Location" should be hidden for dropoff
-    const isVisible = await selectLocationPage.useCurrentLocationBtn.isVisible({ timeout: 2_000 }).catch(() => false);
-    // In ASAP mode for ODASAP, the button may or may not hide — depends on dynamicAddress
-    expect(typeof isVisible).toBe('boolean');
+    await expect(selectLocationPage.useCurrentLocationBtn).toBeHidden();
   });
 });

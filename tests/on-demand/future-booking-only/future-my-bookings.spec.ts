@@ -1,6 +1,7 @@
 import { test as base, expect } from '../../../fixtures/test-fixtures';
 import { getOrgConfig, canCreateRides, isOrgEnabled, getRiderConfig } from '../../../utils/rider-config';
 import { RIDER_PATHS, RIDER_TAGS, RIDER_TIMEOUTS } from '../../../constants';
+import { gotoHydrated } from '../../../helpers/goto-hydrated';
 
 /**
  * Future Booking — My Bookings (/bookings) reached through the "Have a
@@ -61,12 +62,8 @@ const test = base.extend<{ flightBooking: FlightBooking }>({
       await base.step('look the booking up by flight number', async () => {
         await signInPage.goto({ showFlight: true, orgCode: cfg.trackingId.toLowerCase() });
         await signInPage.switchToFlightTab();
-        if (booked.dateText !== 'Today') {
-          const day = booked.dateText.match(/^(\d{1,2})/)?.[1];
-          if (day) await signInPage.selectFlightDateByDay(day);
-        }
+        await signInPage.selectFlightDate(booked.dateText);
         await signInPage.fillFlightNumber(flightNo);
-        // Retries: the flight search can lag a just-created booking (see HB_015).
         await signInPage.submitFlightLookupWithRetry();
         await myBookingsPage.waitForList();
       });
@@ -74,7 +71,7 @@ const test = base.extend<{ flightBooking: FlightBooking }>({
       await use({ rideCode: booked.rideCode, flightNo, riderName: booked.name });
     } finally {
       await base.step('cleanup: cancel the test ride', async () => {
-        await page.goto(rc.urls.ride + RIDER_PATHS.TRACKING(booked.rideCode), { waitUntil: 'domcontentloaded' });
+        await gotoHydrated(page, rc.urls.ride + RIDER_PATHS.TRACKING(booked.rideCode), confirmationPage.cancelRideLink, RIDER_TIMEOUTS.FORM_LOAD);
         await confirmationPage.clickCancelRide();
         await cancellationDialog.waitForDialog();
         // Reasons are org configuration: pick one that needs no details.

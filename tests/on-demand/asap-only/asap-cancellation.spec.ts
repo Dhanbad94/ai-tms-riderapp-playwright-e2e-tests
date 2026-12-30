@@ -23,7 +23,7 @@ async function submitRideAndWait(page: import('@playwright/test').Page): Promise
   await gf.submitForm();
   await page.waitForURL(/\/j\/.*\/s/, { timeout: RIDER_TIMEOUTS.RIDE_SUBMIT });
   const closeBtn = page.locator('[aria-label="Close"], button:has-text("×")').first();
-  if (await closeBtn.isVisible({ timeout: 2_000 }).catch(() => false)) await closeBtn.click();
+  if (await closeBtn.isVisible().catch(() => false)) await closeBtn.click();
   // Wait for ride status text instead of hardcoded sleep
   await page.getByRole('heading').first().waitFor({ state: 'visible', timeout: RIDER_TIMEOUTS.CONFIRMATION });
 }
@@ -249,7 +249,7 @@ test.describe(`ASAP Only — Cancel Ride ${RIDER_TAGS.ASAP} ${RIDER_TAGS.CREATES
     await submitAndOpenCancelDialog(page);
     await cancellationDialog.cancelWithReason('Change in travel plans');
     await expect(page.getByText("Ride Canceled Successfully!")).toBeVisible({ timeout: 15_000 });
-    expect(await page.getByText(/Call Operator/i).isVisible().catch(() => false)).toBe(true);
+    await expect(page.getByText(/Call Operator/i).first()).toBeVisible({ timeout: RIDER_TIMEOUTS.CONFIRMATION });
   });
 
   test('CANCEL_027: Verify that the post-cancel screen shows Request Again and Provide Feedback options', async ({ page, cancellationDialog }) => {

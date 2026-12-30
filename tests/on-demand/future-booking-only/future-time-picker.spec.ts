@@ -67,7 +67,7 @@ test.describe(`Future Booking — Time Picker ${RIDER_TAGS.FUTURE} ${RIDER_TAGS.
     // other confirmed source-vs-live mismatches in this build.)
     await expect(dateTimePicker.nextButton).toBeDisabled();
     await selectLocationPage.ridersDropdown.scrollIntoViewIfNeeded();
-    await selectLocationPage.ridersDropdown.evaluate((el) => el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })));
+    await selectLocationPage.openRidersDropdown();
     await dateTimePicker.page.getByRole('option').first().click();
 
     await expect(dateTimePicker.nextButton).toBeEnabled({ timeout: 5_000 });

@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from '../../../fixtures/test-fixtures';
 import { getRiderConfig, isOrgEnabled } from '../../../utils/rider-config';
 import { RIDER_TAGS } from '../../../constants';
@@ -26,6 +27,13 @@ const rc = getRiderConfig();
 const org = rc.orgs.futureBookingOnly;
 const { stops } = org;
 const config = getRiderConfig();
+
+/** How long a wrong redirect to the confirmation screen would have to show up (ms). */
+const NO_REDIRECT_WAIT = 3_000;
+
+/** The answer to the next booking POST; start it before submitting the form. */
+const bookingAnswer = (page: Page) =>
+  page.waitForResponse((res) => res.request().method() === 'POST' && /\/request\//.test(res.url()));
 
 test.describe(`Future Booking — API Payload Verification ${RIDER_TAGS.FUTURE} ${RIDER_TAGS.PAYLOAD} ${RIDER_TAGS.REGRESSION} ${RIDER_TAGS.SAFE}`, () => {
   async function setupFormAndCapture(page: import('@playwright/test').Page) {
@@ -189,19 +197,15 @@ test.describe(`Future Booking — API Failure Negatives ${RIDER_TAGS.FUTURE} ${R
     });
     await futureGuestFormSection.fillRequiredFields();
     await futureGuestFormSection.requestRideButton.scrollIntoViewIfNeeded();
+    const refused = bookingAnswer(page);
     await futureGuestFormSection.submitForm();
-    // The invariant that matters for this negative case is that a 500 creates
-    // NO ride — the user is kept on the booking form and never taken to the
-    // confirmation screen. Assert that first, so the test is stable across
-    // builds. The error toast is surfaced where the build supports it (the
-    // older preprod/prod build doesn't render the `Toastify__toast--error`
-    // class staging uses), so it's checked best-effort rather than required.
+    // A 500 must create NO ride: once the refusal has arrived, the rider is still
+    // on the booking form and never reaches the confirmation screen.
+    await refused;
+    await expect(page.locator('.Toastify__toast--error').first()).toBeVisible();
+    await page.waitForTimeout(NO_REDIRECT_WAIT);
     await expect(futureGuestFormSection.formTitle).toBeVisible({ timeout: 15_000 });
     expect(page.url()).not.toMatch(/\/j\/.*\/s/);
-    const errorToast = page.locator('.Toastify__toast--error');
-    if (await errorToast.isVisible({ timeout: 5_000 }).catch(() => false)) {
-      await expect(errorToast).toBeVisible();
-    }
   });
 
   /** Verify that a "success: false" API response prevents ride creation and keeps the user on the form. */
@@ -216,8 +220,11 @@ test.describe(`Future Booking — API Failure Negatives ${RIDER_TAGS.FUTURE} ${R
     });
     await futureGuestFormSection.fillRequiredFields();
     await futureGuestFormSection.requestRideButton.scrollIntoViewIfNeeded();
+    const refused = bookingAnswer(page);
     await futureGuestFormSection.submitForm();
-    await page.waitForTimeout(4_000);
+    await refused;
+    await page.waitForTimeout(NO_REDIRECT_WAIT);
+    await expect(futureGuestFormSection.formTitle).toBeVisible();
     expect(page.url()).not.toMatch(/\/j\/.*\/s/);
   });
 });

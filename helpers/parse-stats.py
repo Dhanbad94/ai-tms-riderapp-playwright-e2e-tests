@@ -2,9 +2,9 @@
 """Emit GitHub Actions `key=value` lines from Playwright's test-results.json.
 
 Produces the aggregate counts the Slack notification already consumed (total,
-passed, failed, flaky, duration) PLUS an ASAP-vs-Future-Booking split derived
-by classifying each test by its spec-file path (asap-only/ vs
-future-booking-only/). Anything under neither directory is ignored for the
+passed, failed, flaky, duration) PLUS an ASAP / Future Booking / Pick Me split
+derived by classifying each test by its spec-file path (asap-only/,
+future-booking-only/, pick-me/). Anything under none of them is ignored for the
 split but still counted in the aggregates.
 
 Usage (in CI):  python3 helpers/parse-stats.py >> "$GITHUB_OUTPUT"
@@ -20,6 +20,8 @@ def classify(file_path: str):
         return "future"
     if "asap-only" in file_path:
         return "asap"
+    if "pick-me/" in file_path:
+        return "pickme"
     return None
 
 
@@ -38,6 +40,7 @@ def main() -> None:
     agg = {
         "asap": {"p": 0, "f": 0, "fl": 0, "s": 0},
         "future": {"p": 0, "f": 0, "fl": 0, "s": 0},
+        "pickme": {"p": 0, "f": 0, "fl": 0, "s": 0},
     }
     bucket = {"expected": "p", "unexpected": "f", "flaky": "fl", "skipped": "s"}
 
@@ -67,6 +70,10 @@ def main() -> None:
         "future_passed": agg["future"]["p"],
         "future_failed": agg["future"]["f"],
         "future_flaky": agg["future"]["fl"],
+        "pickme_passed": agg["pickme"]["p"],
+        "pickme_failed": agg["pickme"]["f"],
+        "pickme_flaky": agg["pickme"]["fl"],
+        "pickme_skipped": agg["pickme"]["s"],
     }
     for key, value in out.items():
         print(f"{key}={value}")

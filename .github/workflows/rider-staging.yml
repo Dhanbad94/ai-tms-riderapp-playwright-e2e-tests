@@ -3,13 +3,14 @@ name: Rider Tests — Staging
 on:
   # Scheduled runs — 3 days/week (Mon/Wed/Fri).
   schedule:
-    # Slots from the shared operator/rider/driver app timetable (operator repo
-    # PR #101; README "Scheduled runs"). Times alone can't prevent overlaps
-    # (GitHub starts these hours late): the queue step below does.
-    # Smoke tests: Mon/Wed/Fri 06:37 UTC (12:07 IST)
-    - cron: '37 6 * * 1,3,5'
-    # Full regression: Wed 11:37 UTC (17:07 IST; one comprehensive mid-week run)
-    - cron: '37 11 * * 3'
+    # Set for India daytime (US night). GitHub starts these about 6.5-11 h late
+    # (December 2026), so the crons sit in the evening before: they land around
+    # 09:00-15:00 IST, and india_day_window.sh skips a start outside 09:00-15:59.
+    # Overlaps are prevented by the queue step below (README "Scheduled runs").
+    # Smoke tests for Mon/Wed/Fri: Sun/Tue/Thu 21:07 UTC
+    - cron: '7 21 * * 0,2,4'
+    # Full regression for Wed: Tue 22:07 UTC
+    - cron: '7 22 * * 2'
 
   # Manual trigger
   workflow_dispatch:
@@ -47,7 +48,28 @@ env:
   DISPATCH_DRIVER2_PASSCODE: ${{ secrets.DISPATCH_DRIVER2_PASSCODE }}
 
 jobs:
+  # Scheduled runs start only in India day hours (US night). GitHub starts them
+  # hours late, so the cron time alone can't guarantee it. Manual runs always pass.
+  india-hours:
+    runs-on: ubuntu-latest
+    outputs:
+      ok: ${{ steps.window.outputs.ok }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: Check India day hours (scheduled runs only)
+        id: window
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ] || .github/scripts/india_day_window.sh; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
   rider-tests:
+    needs: india-hours
+    if: needs.india-hours.outputs.ok == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write   # needed to push the dashboard to the gh-pages branch
@@ -65,7 +87,12 @@ jobs:
       future_passed: ${{ steps.parse.outputs.future_passed }}
       future_failed: ${{ steps.parse.outputs.future_failed }}
       future_flaky: ${{ steps.parse.outputs.future_flaky }}
+      pickme_passed: ${{ steps.parse.outputs.pickme_passed }}
+      pickme_failed: ${{ steps.parse.outputs.pickme_failed }}
+      pickme_flaky: ${{ steps.parse.outputs.pickme_flaky }}
+      pickme_skipped: ${{ steps.parse.outputs.pickme_skipped }}
       report_url: ${{ steps.report-url.outputs.url }}
+      window_ok: ${{ steps.window.outputs.ok }}
 
     steps:
       - uses: actions/checkout@v4
@@ -108,10 +135,10 @@ jobs:
         id: test-type
         run: |
           # Pick by the cron that fired (exact), not the clock hour: GitHub can
-          # start scheduled runs late, and a delayed 06:37 smoke would have been
+          # start scheduled runs late, and a delayed smoke would have been
           # misread as the long serial regression.
           if [ "${{ github.event_name }}" == "schedule" ]; then
-            if [ "${{ github.event.schedule }}" == "37 11 * * 3" ]; then
+            if [ "${{ github.event.schedule }}" == "7 22 * * 2" ]; then
               TYPE="regression"
             else
               TYPE="smoke"
@@ -131,7 +158,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: .github/scripts/wait_for_env_turn.sh "staging" 90
 
+      - name: Check India day hours again (the queue wait can take 90 min)
+        id: window
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ] || .github/scripts/india_day_window.sh; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Run rider tests
+        if: steps.window.outputs.ok == 'true'
         run: |
           TYPE="${{ steps.test-type.outputs.type }}"
           # Regression and "all" runs include @creates-ride tests which submit real rides.
@@ -208,7 +245,7 @@ jobs:
         run: |
           if [ -f test-results.json ]; then
             # Emits the aggregate counts (total/passed/failed/flaky/duration) plus
-            # the ASAP-vs-Future-Booking split, one `key=value` per line.
+            # the ASAP / Future Booking / Pick Me split, one `key=value` per line.
             python3 helpers/parse-stats.py >> "$GITHUB_OUTPUT"
           fi
 
@@ -232,9 +269,9 @@ jobs:
           retention-days: 30
 
   notify:
-    needs: rider-tests
+    needs: [india-hours, rider-tests]
     runs-on: ubuntu-latest
-    if: always()
+    if: always() && needs.india-hours.outputs.ok == 'true' && needs.rider-tests.outputs.window_ok != 'false'
     steps:
       - name: Send Slack notification
         env:
@@ -257,6 +294,10 @@ jobs:
           FUTURE_PASSED="${{ needs.rider-tests.outputs.future_passed }}"
           FUTURE_FAILED="${{ needs.rider-tests.outputs.future_failed }}"
           FUTURE_FLAKY="${{ needs.rider-tests.outputs.future_flaky }}"
+          PICKME_PASSED="${{ needs.rider-tests.outputs.pickme_passed }}"
+          PICKME_FAILED="${{ needs.rider-tests.outputs.pickme_failed }}"
+          PICKME_FLAKY="${{ needs.rider-tests.outputs.pickme_flaky }}"
+          PICKME_SKIPPED="${{ needs.rider-tests.outputs.pickme_skipped }}"
           REPORT_URL="${{ needs.rider-tests.outputs.report_url }}"
           # Fallback so the CTA is always present even if report_url didn't resolve.
           [ -z "$REPORT_URL" ] && REPORT_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
@@ -304,7 +345,8 @@ jobs:
                     {\"type\":\"mrkdwn\",\"text\":\"*Passed:* $PASSED | *Failed:* $FAILED\"},
                     {\"type\":\"mrkdwn\",\"text\":\"*Flaky:* $FLAKY\"},
                     {\"type\":\"mrkdwn\",\"text\":\"*ASAP:* $ASAP_PASSED ✅  $ASAP_FAILED ❌  $ASAP_FLAKY ⚠️\"},
-                    {\"type\":\"mrkdwn\",\"text\":\"*Future Booking:* $FUTURE_PASSED ✅  $FUTURE_FAILED ❌  $FUTURE_FLAKY ⚠️\"}
+                    {\"type\":\"mrkdwn\",\"text\":\"*Future Booking:* $FUTURE_PASSED ✅  $FUTURE_FAILED ❌  $FUTURE_FLAKY ⚠️\"},
+                    {\"type\":\"mrkdwn\",\"text\":\"*Pick Me:* $PICKME_PASSED ✅  $PICKME_FAILED ❌  $PICKME_FLAKY ⚠️  $PICKME_SKIPPED skipped\"}
                   ]},
                   {\"type\":\"actions\",\"elements\":[{
                     \"type\":\"button\",

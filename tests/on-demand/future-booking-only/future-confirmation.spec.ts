@@ -4,6 +4,7 @@ import { RIDER_TAGS, RIDER_TIMEOUTS } from '../../../constants';
 import { SelectLocationPage } from '../../../pages/rider/SelectLocationPage';
 import { DateTimePicker } from '../../../pages/rider/DateTimePicker';
 import { FutureGuestFormSection } from '../../../pages/rider/FutureGuestFormSection';
+import { gotoHydrated } from '../../../helpers/goto-hydrated';
 
 const rc = getRiderConfig();
 const org = rc.orgs.futureBookingOnly;
@@ -27,7 +28,7 @@ async function submitFutureRideAndGetCode(page: import('@playwright/test').Page)
   await gf.submitAndAwaitTracking();
 
   const closeBtn = page.locator('[aria-label="Close"], button:has-text("×")').first();
-  if (await closeBtn.isVisible({ timeout: 2_000 }).catch(() => false)) await closeBtn.click();
+  if (await closeBtn.isVisible().catch(() => false)) await closeBtn.click();
   await page.getByRole('heading').first().waitFor({ state: 'visible', timeout: 15_000 });
 
   const match = page.url().match(/\/j\/([^/]+)\/s/);
@@ -66,7 +67,7 @@ test.describe(`Future Booking — Confirmation Page ${RIDER_TAGS.FUTURE} ${RIDER
 
   /** Verify that the booking status text (e.g. "Scheduled for {date, time}") is displayed after successfully submitting a Future Booking ride. */
   test('@sanity FB_025: Verify that the booking status text is shown after submitting a future booking', async ({ page }) => {
-    await page.goto(sharedTrackingUrl, { waitUntil: 'domcontentloaded' });
+    await gotoHydrated(page, sharedTrackingUrl, page.getByRole('heading').first(), RIDER_TIMEOUTS.CONFIRMATION);
     // Live-verified on staging/ODFB: the future-booking status heading reads
     // "Scheduled for {Month Day, h:mm AM/PM TZ}" — distinct from ASAP's
     // "Request Submitted"/"Finding Driver" copy, since the ride isn't being
@@ -78,7 +79,7 @@ test.describe(`Future Booking — Confirmation Page ${RIDER_TAGS.FUTURE} ${RIDER
 
   /** Verify that the live map is displayed on the tracking/confirmation screen. */
   test('FB_026: Verify that the live map is shown on the tracking screen', async ({ page }) => {
-    await page.goto(sharedTrackingUrl, { waitUntil: 'domcontentloaded' });
+    await gotoHydrated(page, sharedTrackingUrl, page.getByRole('heading').first(), RIDER_TIMEOUTS.CONFIRMATION);
     // The Future Booking tracking screen renders a MapTiler/OpenStreetMap
     // embed (attribution links confirmed live), not Google Maps — so ASAP's
     // `.gm-style` class (see ConfirmationPage.mapContainer) doesn't apply
@@ -90,10 +91,8 @@ test.describe(`Future Booking — Confirmation Page ${RIDER_TAGS.FUTURE} ${RIDER
 
   /** Verify that either the "Call Operator" or "Cancel Ride" action is visible after booking. */
   test('FB_027: Verify that a Call Operator or Cancel Ride action is shown after booking', async ({ page }) => {
-    await page.goto(sharedTrackingUrl, { waitUntil: 'domcontentloaded' });
-    const callOp = await page.getByText(/Call Operator/i).isVisible().catch(() => false);
-    const cancel = await page.getByText(/Cancel Ride/i).isVisible().catch(() => false);
-    expect(callOp || cancel).toBe(true);
+    await gotoHydrated(page, sharedTrackingUrl, page.getByRole('heading').first(), RIDER_TIMEOUTS.CONFIRMATION);
+    await expect(page.getByText(/Call Operator|Cancel Ride/i).first()).toBeVisible({ timeout: RIDER_TIMEOUTS.CONFIRMATION });
   });
 
   /** Verify that the rider's submitted name and phone number are correctly displayed on the tracking screen. */

@@ -1,4 +1,5 @@
 import { test, expect } from '../../../fixtures/test-fixtures';
+import { isVisibleWithin } from '../../../helpers/wait-strategies';
 import { getRiderConfig, isOrgEnabled } from '../../../utils/rider-config';
 import { RIDER_TAGS } from '../../../constants';
 
@@ -97,7 +98,7 @@ test.describe(`Future Booking — Validation ${RIDER_TAGS.FUTURE} ${RIDER_TAGS.U
 
   /** Verify that submitting the form with an empty Room Number field displays a validation error, since Room Number is mandatory. */
   test('FB_024: Verify that submitting with an empty room number shows a validation error when room number is required', async ({ futureGuestFormSection }) => {
-    const roomVisible = await futureGuestFormSection.roomInput.isVisible({ timeout: 3_000 }).catch(() => false);
+    const roomVisible = await isVisibleWithin(futureGuestFormSection.roomInput, 3_000);
     test.skip(!roomVisible, 'Org does not configure futureOthers.room for this environment');
     await futureGuestFormSection.fillName('Test User');
     await futureGuestFormSection.selectCountryCode(org.phone.countryCode);

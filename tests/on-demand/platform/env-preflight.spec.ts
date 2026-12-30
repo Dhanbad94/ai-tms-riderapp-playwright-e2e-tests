@@ -1,6 +1,7 @@
 import { test, expect } from '../../../fixtures/test-fixtures';
 import type { Page } from '@playwright/test';
 import { getRiderConfig, isOrgEnabled } from '../../../utils/rider-config';
+import { resetOrgDetailsCheck } from '../../../utils/org-preflight';
 import { RIDER_TAGS } from '../../../constants';
 
 /**
@@ -34,6 +35,8 @@ async function fakeFutureBooking(page: Page, status: boolean) {
 }
 
 test.describe(`Environment preflight — org booking modes ${RIDER_TAGS.UI_ONLY} ${RIDER_TAGS.SAFE} ${RIDER_TAGS.PROD} ${RIDER_TAGS.REGRESSION}`, () => {
+  test.beforeEach(() => resetOrgDetailsCheck());
+
   test(`${RIDER_TAGS.SMOKE} ENV_PRE_001: Verify that the ASAP-only and future-booking test orgs are in the booking mode the suite expects`, async ({ selectLocationPage }) => {
     test.skip(!isOrgEnabled('asapOnly') || !isOrgEnabled('futureBookingOnly'), 'Both on-demand orgs must be configured for this environment');
     // goto() throws "ENVIRONMENT DRIFT …" when an org's mode is wrong.

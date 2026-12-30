@@ -206,6 +206,14 @@ test.describe(`Pick Me — link, cancel and endings ${RIDER_TAGS.FR} ${RIDER_TAG
         id: 'PM_END_006', name: 'trip ended before the stop', state: { status: 'accepted' as const, pickup_state: 'trip_ended' as const, ...SHUTTLE },
         title: 'Uh-oh! The trip ended before your stop', text: (stop: string) => `The shuttle did not reach ${stop}. ${AGAIN}`,
       },
+      {
+        id: 'PM_END_010', name: 'left unmarked until the trip ended', state: { status: 'accepted' as const, pickup_state: 'unconfirmed' as const, ...SHUTTLE },
+        title: 'Pickup not confirmed', text: (stop: string) => `This trip has ended. If you still need a ride from ${stop}, please request again or call the operator.`,
+      },
+      {
+        id: 'PM_END_011', name: 'canceled by the driver who had accepted', state: { status: 'rejected' as const, driver_cancel: { at: isoMinutesAgo(0), reason: 'Vehicle issue.' } },
+        title: 'Driver Canceled Your Request', text: () => `Reason: Vehicle issue. ${AGAIN}`,
+      },
     ];
     for (const end of ENDINGS) {
       test(`${end.id}: Verify that a request ${end.name} ends on "${end.title}" with Request Again`, async ({ openPickMeRequest, pickMePage, pickMeConfig }) => {

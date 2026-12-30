@@ -112,15 +112,9 @@ test.describe(`Future Booking — Location Selection ${RIDER_TAGS.FUTURE} ${RIDE
   test('Verify that the same stop cannot be selected for both pickup and drop-off', async ({ selectLocationPage, page }) => {
     await selectLocationPage.selectPickupStop(stops.pickup);
     await selectLocationPage.dropoffInput.click();
-    const sameInDropoff = page.getByRole('heading', { level: 4, name: stops.pickup });
-    const isVisible = await sameInDropoff.isVisible();
-    if (isVisible) {
-      await sameInDropoff.first().click({ force: true });
-      const toast = page.locator('.Toastify__toast');
-      await expect(toast).toBeVisible({ timeout: RIDER_TIMEOUTS.STOP_LIST });
-    } else {
-      expect(isVisible).toBe(false); // Filtered out — valid
-    }
+    // The list is open (another stop is offered) and the chosen pickup is not in it.
+    await expect(page.getByRole('heading', { level: 4, name: stops.dropoff, exact: true }).first()).toBeVisible({ timeout: RIDER_TIMEOUTS.STOP_LIST });
+    await expect(page.getByRole('heading', { level: 4, name: stops.pickup, exact: true }).filter({ visible: true })).toHaveCount(0);
   });
 
   /** Verify that clicking the Back button displays a "Go Back?" confirmation dialog. */
