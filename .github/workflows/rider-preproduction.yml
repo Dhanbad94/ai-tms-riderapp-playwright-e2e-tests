@@ -13,8 +13,8 @@ on:
     # 09:00-15:00 IST, and india_day_window.sh skips a start outside 09:00-15:59.
     # Smoke tests for Mon/Wed/Fri: Sun/Tue/Thu 21:22 UTC
     - cron: '22 21 * * 0,2,4'
-    # Full regression for Fri: Thu 22:07 UTC
-    - cron: '7 22 * * 4'
+    # Full regression for Fri: Thu 23:07 UTC
+    - cron: '7 23 * * 4'
 
   # Manual trigger. regression / all create real rides in the preproduction
   # database (preprod's own — not production's).
@@ -140,7 +140,7 @@ jobs:
           # Pick by the cron that fired (exact), not the clock hour: GitHub can
           # start scheduled runs late, which would misclassify an hour check.
           if [ "${{ github.event_name }}" == "schedule" ]; then
-            if [ "${{ github.event.schedule }}" == "7 22 * * 4" ]; then
+            if [ "${{ github.event.schedule }}" == "7 23 * * 4" ]; then
               TYPE="regression"
             else
               TYPE="smoke"

@@ -44,7 +44,30 @@ env:
   DISPATCH_DRIVER2_PASSCODE: ${{ secrets.DISPATCH_DRIVER2_PASSCODE }}
 
 jobs:
+  # Manual runs against production start only in US night hours. Staging and
+  # preproduction (and every push / PR run) always pass.
+  night-window:
+    runs-on: ubuntu-latest
+    outputs:
+      ok: ${{ steps.night.outputs.ok }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
+      - name: Check US night hours (production only)
+        id: night
+        env:
+          TARGET: ${{ github.event.inputs.environment || 'staging' }}
+        run: |
+          if [ "$TARGET" != "production" ] || .github/scripts/us_night_window.sh; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
   test:
+    needs: night-window
+    if: needs.night-window.outputs.ok == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write   # needed to push the dashboard to the gh-pages branch
@@ -56,6 +79,7 @@ jobs:
       passed: ${{ steps.parse.outputs.passed }}
       failed: ${{ steps.parse.outputs.failed }}
       report_url: ${{ steps.report-url.outputs.url }}
+      night_ok: ${{ steps.night.outputs.ok }}
 
     steps:
       - uses: actions/checkout@v5
@@ -119,7 +143,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: .github/scripts/wait_for_env_turn.sh "${{ steps.config.outputs.env }}" 90
 
+      - name: Check US night hours again (production only; the queue wait can take 90 min)
+        id: night
+        env:
+          TARGET: ${{ steps.config.outputs.env }}
+        run: |
+          if [ "$TARGET" != "production" ] || .github/scripts/us_night_window.sh; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Run rider tests
+        if: steps.night.outputs.ok == 'true'
         env:
           ENV: ${{ steps.config.outputs.env }}
         run: |
@@ -231,9 +267,9 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
 
   notify:
-    needs: test
+    needs: [night-window, test]
     runs-on: ubuntu-latest
-    if: always()
+    if: always() && needs.night-window.outputs.ok == 'true' && needs.test.outputs.night_ok != 'false'
     steps:
       - name: Send Slack notification
         run: |
