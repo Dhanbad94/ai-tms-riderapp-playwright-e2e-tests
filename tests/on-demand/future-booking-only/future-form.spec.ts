@@ -1,4 +1,5 @@
 import { test, expect } from '../../../fixtures/test-fixtures';
+import { isVisibleWithin } from '../../../helpers/wait-strategies';
 import { getRiderConfig, isOrgEnabled } from '../../../utils/rider-config';
 import { RIDER_TAGS } from '../../../constants';
 
@@ -58,28 +59,28 @@ test.describe(`Future Booking — Form Fields & Behavior ${RIDER_TAGS.FUTURE} ${
 
   /** Verify that the Special Assistance checkbox is displayed when configured for the organization. */
   test('FB_013: Verify that the Special Assistance checkbox is shown when the organization enables it', async ({ futureGuestFormSection }) => {
-    const visible = await futureGuestFormSection.specialAssistanceCheckbox.isVisible({ timeout: 3_000 }).catch(() => false);
+    const visible = await isVisibleWithin(futureGuestFormSection.specialAssistanceCheckbox, 3_000);
     test.skip(!visible, 'Org does not configure futureOthers.ada for this environment');
     expect(visible).toBe(true);
   });
 
   /** Verify that the Notes text area is displayed when configured for the organization. */
   test('FB_014: Verify that the Notes text area is shown when the organization enables it', async ({ futureGuestFormSection }) => {
-    const visible = await futureGuestFormSection.notesTextarea.isVisible({ timeout: 3_000 }).catch(() => false);
+    const visible = await isVisibleWithin(futureGuestFormSection.notesTextarea, 3_000);
     test.skip(!visible, 'Org does not configure futureOthers.notes for this environment');
     expect(visible).toBe(true);
   });
 
   /** Verify that the Flight Number field is displayed when configured for the organization. */
   test('FB_015: Verify that the Flight Number field is shown when the organization enables it', async ({ futureGuestFormSection }) => {
-    const visible = await futureGuestFormSection.flightInput.isVisible({ timeout: 3_000 }).catch(() => false);
+    const visible = await isVisibleWithin(futureGuestFormSection.flightInput, 3_000);
     test.skip(!visible, 'Org does not configure futureOthers.flight for this environment');
     expect(visible).toBe(true);
   });
 
   /** Verify that the Room Number field is displayed when configured for the organization. */
   test('FB_016: Verify that the Room Number field is shown when the organization enables it', async ({ futureGuestFormSection }) => {
-    const visible = await futureGuestFormSection.roomInput.isVisible({ timeout: 3_000 }).catch(() => false);
+    const visible = await isVisibleWithin(futureGuestFormSection.roomInput, 3_000);
     test.skip(!visible, 'Org does not configure futureOthers.room for this environment');
     expect(visible).toBe(true);
   });

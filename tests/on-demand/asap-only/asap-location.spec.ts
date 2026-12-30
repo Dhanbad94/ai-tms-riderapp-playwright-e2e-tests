@@ -39,19 +39,13 @@ test.describe(`ASAP Only — Location Selection ${RIDER_TAGS.ASAP} ${RIDER_TAGS.
 
   test('ASAP_003: Verify that the Confirm Location button is enabled once both stops are chosen without needing a time', async ({ selectLocationPage, page }) => {
     await selectLocationPage.selectBothStops(stops.pickup, stops.dropoff);
-    // If riders dropdown inline, select 1 rider first
-    const ridersDD = page.locator('#demo-simple-select');
-    if (await ridersDD.isVisible({ timeout: 2_000 }).catch(() => false)) {
-      await ridersDD.scrollIntoViewIfNeeded();
-      await ridersDD.evaluate((el: Element) => el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })));
-      await page.getByRole('option').first().click();
-    }
+    await selectLocationPage.openRidersDropdown();
+    await page.getByRole('option').first().click();
     await expect(page.getByRole('button', { name: /confirm location/i })).toBeEnabled({ timeout: 10_000 });
   });
 
   test('@smoke ASAP_004: Verify that the Use Current Location button is visible on the location screen', async ({ selectLocationPage }) => {
-    const isVisible = await selectLocationPage.useCurrentLocationBtn.isVisible();
-    expect(isVisible).toBe(true);
+    await expect(selectLocationPage.useCurrentLocationBtn).toBeVisible();
   });
 
   test('ASAP_007: Verify that no available-dates lookup is triggered during ASAP stop selection', async ({ selectLocationPage, page }) => {
@@ -68,19 +62,9 @@ test.describe(`ASAP Only — Location Selection ${RIDER_TAGS.ASAP} ${RIDER_TAGS.
     expect(called).toBe(false);
   });
 
-  test('Verify that a riders selection dropdown is available somewhere in the booking flow', async ({ selectLocationPage, page }) => {
+  test('Verify that a riders selection dropdown is available once both stops are chosen', async ({ selectLocationPage }) => {
     await selectLocationPage.selectBothStops(stops.pickup, stops.dropoff);
-    const ridersCombo = await page.locator('#demo-simple-select').isVisible().catch(() => false);
-    const ridersLabel = await page.getByText(/Rider/i).first().isVisible().catch(() => false);
-    if (ridersCombo || ridersLabel) {
-      expect(true).toBe(true);
-    } else {
-      await selectLocationPage.clickConfirm();
-      await page.waitForLoadState('domcontentloaded');
-      const onForm = await page.locator('#demo-simple-select').isVisible().catch(() => false);
-      const labelOnForm = await page.getByText(/Rider/i).first().isVisible().catch(() => false);
-      expect(onForm || labelOnForm).toBe(true);
-    }
+    await expect(selectLocationPage.ridersDropdown).toBeVisible();
   });
 
   test('@smoke Verify that the stop list loads and displays available stops', async ({ selectLocationPage }) => {
@@ -104,15 +88,9 @@ test.describe(`ASAP Only — Location Selection ${RIDER_TAGS.ASAP} ${RIDER_TAGS.
   test('Verify that the same stop cannot be used for both pickup and dropoff', async ({ selectLocationPage, page }) => {
     await selectLocationPage.selectPickupStop(stops.pickup);
     await selectLocationPage.dropoffInput.click();
-    const sameInDropoff = page.getByRole('heading', { level: 4, name: stops.pickup });
-    const isVisible = await sameInDropoff.isVisible();
-    if (isVisible) {
-      await sameInDropoff.first().click({ force: true });
-      const toast = page.locator('.Toastify__toast');
-      await expect(toast).toBeVisible({ timeout: RIDER_TIMEOUTS.STOP_LIST });
-    } else {
-      expect(isVisible).toBe(false); // Filtered out — valid
-    }
+    // The list is open (another stop is offered) and the chosen pickup is not in it.
+    await expect(page.getByRole('heading', { level: 4, name: stops.dropoff, exact: true }).first()).toBeVisible({ timeout: RIDER_TIMEOUTS.STOP_LIST });
+    await expect(page.getByRole('heading', { level: 4, name: stops.pickup, exact: true }).filter({ visible: true })).toHaveCount(0);
   });
 
   test('Verify that typing in the stop search narrows the list to matching stops', async ({ selectLocationPage, page }) => {

@@ -1,6 +1,7 @@
 import { test, expect } from '../../../fixtures/test-fixtures';
 import { getOrgConfig, getRiderConfig, canCreateRides, isOrgEnabled } from '../../../utils/rider-config';
 import { RIDER_TAGS, RIDER_TIMEOUTS } from '../../../constants';
+import { gotoHydrated } from '../../../helpers/goto-hydrated';
 
 /**
  * Future Booking — Tracking Screen Draggable Bottom Sheet & Post-Booking CTAs.
@@ -79,7 +80,7 @@ test.describe(`Future Booking — Tracking Actions ${RIDER_TAGS.FUTURE} ${RIDER_
     test.skip(!isOrgEnabled('futureBookingOnly'), 'Future Booking org not configured for this environment — set trackingId/stops in rider-config.ts');
     test.skip(!canCreateRides(), 'Ride creation disabled on this environment');
     // Reuse the suite's single ride: open its tracking screen fresh each test.
-    await page.goto(trackingUrl, { waitUntil: 'domcontentloaded' });
+    await gotoHydrated(page, trackingUrl, page.getByRole('heading').first(), RIDER_TIMEOUTS.CONFIRMATION);
     await expect(confirmationPage.dragHandle).toBeVisible({ timeout: RIDER_TIMEOUTS.CONFIRMATION });
   });
 

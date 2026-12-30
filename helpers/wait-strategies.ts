@@ -240,3 +240,12 @@ export async function waitForMultiple(
     await waitForElementStable(locator, timeout);
   }
 }
+
+/**
+ * Whether `locator` becomes visible within `timeout` ms. Use this, not
+ * `locator.isVisible({ timeout })`: Playwright ignores that timeout and answers
+ * at once, so an element still rendering reads as absent.
+ */
+export async function isVisibleWithin(locator: Locator, timeout: number): Promise<boolean> {
+  return locator.waitFor({ state: "visible", timeout }).then(() => true, () => false);
+}

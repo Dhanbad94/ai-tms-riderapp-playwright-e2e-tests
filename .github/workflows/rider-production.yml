@@ -59,6 +59,10 @@ jobs:
       future_passed: ${{ steps.parse.outputs.future_passed }}
       future_failed: ${{ steps.parse.outputs.future_failed }}
       future_flaky: ${{ steps.parse.outputs.future_flaky }}
+      pickme_passed: ${{ steps.parse.outputs.pickme_passed }}
+      pickme_failed: ${{ steps.parse.outputs.pickme_failed }}
+      pickme_flaky: ${{ steps.parse.outputs.pickme_flaky }}
+      pickme_skipped: ${{ steps.parse.outputs.pickme_skipped }}
       report_url: ${{ steps.report-url.outputs.url }}
 
     steps:
@@ -194,7 +198,7 @@ jobs:
         run: |
           if [ -f test-results.json ]; then
             # Emits the aggregate counts (total/passed/failed/flaky/duration) plus
-            # the ASAP-vs-Future-Booking split, one `key=value` per line.
+            # the ASAP / Future Booking / Pick Me split, one `key=value` per line.
             python3 helpers/parse-stats.py >> "$GITHUB_OUTPUT"
           fi
 
@@ -236,6 +240,10 @@ jobs:
           FUTURE_PASSED="${{ needs.rider-tests.outputs.future_passed }}"
           FUTURE_FAILED="${{ needs.rider-tests.outputs.future_failed }}"
           FUTURE_FLAKY="${{ needs.rider-tests.outputs.future_flaky }}"
+          PICKME_PASSED="${{ needs.rider-tests.outputs.pickme_passed }}"
+          PICKME_FAILED="${{ needs.rider-tests.outputs.pickme_failed }}"
+          PICKME_FLAKY="${{ needs.rider-tests.outputs.pickme_flaky }}"
+          PICKME_SKIPPED="${{ needs.rider-tests.outputs.pickme_skipped }}"
           REPORT_URL="${{ needs.rider-tests.outputs.report_url }}"
           # Fallback so the CTA is always present even if report_url didn't resolve.
           [ -z "$REPORT_URL" ] && REPORT_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
@@ -283,7 +291,8 @@ jobs:
                     {\"type\":\"mrkdwn\",\"text\":\"*Passed:* $PASSED | *Failed:* $FAILED\"},
                     {\"type\":\"mrkdwn\",\"text\":\"*Flaky:* $FLAKY\"},
                     {\"type\":\"mrkdwn\",\"text\":\"*ASAP:* $ASAP_PASSED ✅  $ASAP_FAILED ❌  $ASAP_FLAKY ⚠️\"},
-                    {\"type\":\"mrkdwn\",\"text\":\"*Future Booking:* $FUTURE_PASSED ✅  $FUTURE_FAILED ❌  $FUTURE_FLAKY ⚠️\"}
+                    {\"type\":\"mrkdwn\",\"text\":\"*Future Booking:* $FUTURE_PASSED ✅  $FUTURE_FAILED ❌  $FUTURE_FLAKY ⚠️\"},
+                    {\"type\":\"mrkdwn\",\"text\":\"*Pick Me:* $PICKME_PASSED ✅  $PICKME_FAILED ❌  $PICKME_FLAKY ⚠️  $PICKME_SKIPPED skipped\"}
                   ]},
                   {\"type\":\"actions\",\"elements\":[{
                     \"type\":\"button\",

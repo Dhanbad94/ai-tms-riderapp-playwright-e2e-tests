@@ -28,6 +28,15 @@ const ORG_DETAILS_WAIT_MS = 10_000;
 let orgDetailsUnavailable = false;
 
 /**
+ * Forget an earlier timeout, so the next goto() waits for the reply again. For
+ * the preflight's own tests: with the check switched off by one slow page
+ * earlier in the same worker, they would see no drift and fail.
+ */
+export function resetOrgDetailsCheck(): void {
+  orgDetailsUnavailable = false;
+}
+
+/**
  * Start listening for the organization-details reply before navigating. The
  * returned read() resolves to the parsed reply, or undefined when the org
  * needs no check, the reply never came within ORG_DETAILS_WAIT_MS after it is

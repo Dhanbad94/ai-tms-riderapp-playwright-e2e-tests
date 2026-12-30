@@ -11,6 +11,7 @@ import type { PickMeConfig } from '../types';
  *   GET  /pick-me-request            (x-pickme-key)   restore from ?r=<owner key>
  *   GET  /pick-me-request/<uid>      (x-pickme-key)   every refresh after that
  *   POST /pick-me-request/<uid>/cancel                Cancel Ride
+ *   POST /pick-me-request/<uid>/confirm               YES / REQUEST AGAIN on "Did you get on the shuttle?"
  *
  * Every one of those calls is answered here and NEVER passed on to the
  * server (no route.continue()), so a test cannot create, read or cancel a
@@ -30,7 +31,7 @@ export type PickMeRequestRecord = Record<string, unknown> & {
   uid: string;
   owner_key: string;
   status: 'pending' | 'reassigning' | 'accepted' | 'rejected' | 'expired' | 'cancelled';
-  pickup_state?: 'waiting' | 'on_trip' | 'picked_up' | 'no_show' | 'skipped' | 'trip_ended' | null;
+  pickup_state?: 'waiting' | 'on_trip' | 'left' | 'picked_up' | 'no_show' | 'unconfirmed' | 'skipped' | 'trip_ended' | null;
 };
 
 export interface RecordedCall {
@@ -137,6 +138,13 @@ export class PickMeApiMock {
    */
   cancelAnswer: JsonAnswer | null = null;
 
+  /**
+   * Answer for POST /pick-me-request/<uid>/confirm. Default: success. YES
+   * (boarded true) marks the rider picked up; REQUEST AGAIN puts the request
+   * back in the queue, still open.
+   */
+  confirmAnswer: JsonAnswer | null = null;
+
   /** Set false to make organization-details say Pick Me is off for the org. */
   orgPickMeEnabled = true;
 
@@ -159,7 +167,8 @@ export class PickMeApiMock {
     });
   }
 
-  creates() { return this.calls.filter((c) => c.method === 'POST' && !c.path.endsWith('/cancel')); }
+  creates() { return this.calls.filter((c) => c.method === 'POST' && !/\/(cancel|confirm)$/.test(c.path)); }
+  confirms() { return this.calls.filter((c) => c.method === 'POST' && c.path.endsWith('/confirm')); }
   cancels() { return this.calls.filter((c) => c.method === 'POST' && c.path.endsWith('/cancel')); }
   reads() { return this.calls.filter((c) => c.method === 'GET' && c.path.includes('/pick-me-request')); }
   availabilityChecks() { return this.calls.filter((c) => c.path.includes('/pick-me-availability')); }
@@ -187,6 +196,16 @@ export class PickMeApiMock {
     if (call.method === 'POST' && call.path.endsWith('/cancel')) {
       const answer = this.cancelAnswer ?? { json: { code: 200, message: 'Success', response: { status: 'cancelled' } } };
       if (answer.json.code === 200 && this.request) this.request = { ...this.request, status: 'cancelled' };
+      return this.json(route, answer);
+    }
+
+    if (call.method === 'POST' && call.path.endsWith('/confirm')) {
+      const answer = this.confirmAnswer ?? { json: { code: 200, message: 'Success', response: {} } };
+      if (answer.json.code === 200 && this.request) {
+        this.request = call.body?.boarded === true
+          ? { ...this.request, pickup_state: 'picked_up' }
+          : { ...this.request, status: 'pending', pickup_state: null, operation_id: null, driver_cancel: { at: minutesAgo(0), reason: 'Rider asked again' } };
+      }
       return this.json(route, answer);
     }
 

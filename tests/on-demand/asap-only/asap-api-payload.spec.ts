@@ -1,4 +1,5 @@
 import { test, expect } from '../../../fixtures/test-fixtures';
+import { isVisibleWithin } from '../../../helpers/wait-strategies';
 import { getOrgConfig, getRiderConfig } from '../../../utils/rider-config';
 import { RIDER_TAGS } from '../../../constants';
 
@@ -74,7 +75,7 @@ test.describe(`ASAP Only — API Payload Verification ${RIDER_TAGS.ASAP} ${RIDER
     // assumed every non-staging env has these fields, but ODASAP on
     // preproduction does not (live-confirmed: flightInput.scrollIntoViewIfNeeded
     // timed out). Feature-detect instead, mirroring FB_015's guard.
-    test.skip(!(await gf.flightInput.isVisible({ timeout: 3_000 }).catch(() => false)),
+    test.skip(!(await isVisibleWithin(gf.flightInput, 3_000)),
       'Org does not render the Flight Number field in this environment');
     await gf.fillFlight('ua1234');
     await gf.fillRoom('room707');

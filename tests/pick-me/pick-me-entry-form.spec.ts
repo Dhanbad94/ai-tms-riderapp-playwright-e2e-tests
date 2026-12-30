@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { test, expect, PICK_ME_DEVICE } from '../../fixtures/pick-me-fixtures';
 import { buildPickMeRequest, newOwnerKey } from '../../utils/pick-me-api-mock';
 import { RIDER_TAGS, RIDER_TIMEOUTS } from '../../constants';
@@ -226,16 +227,37 @@ test.describe(`Pick Me — Request Pickup and form ${RIDER_TAGS.FR} ${RIDER_TAGS
   test.describe('first visit phone country', () => {
     test.use({ riderDialCode: null });
 
-    // Held finding (2026-12-04, not filed yet): on a first visit the phone
-    // country is sometimes +1 instead of the org's +91 (3 of 7 fresh opens on
-    // staging), and the app then saves +1 in the guestDialCode cookie for 7
-    // days (countryCode.js falls back to the US when org_data is not stored
-    // yet). Was fixme for that. 2026-12-23: 15/15 passes on staging, no
-    // countryCode.js change since, so a normal test again: a failure here
-    // means the +1 fallback is back.
-    test('@negative PM_FORM_013: Verify that on a first visit the phone field opens on the org\'s country (+91)', async ({ pickMePage, pickMeConfig }) => {
+    /** The organization-details reply; start it before opening the route. */
+    const orgDetailsReply = (page: Page) =>
+      page.waitForResponse((res) => res.url().includes('/organization-details') && res.ok(), { timeout: 2 * RIDER_TIMEOUTS.FR_ROUTE_LOAD });
+
+    // The form takes the phone country from organization-details. Opened before
+    // that reply is in (a slow network), it falls back to +1, keeps it and saves
+    // it in the guestDialCode cookie for 7 days (countryCode.js reads the org
+    // once, on mount). Which of the two came first used to decide this test, so
+    // each order now has its own test. Seen 2026-12-04 and, 3 of 3, 2026-12-30.
+    test('@negative PM_FORM_013: Verify that on a first visit the phone field opens on the org\'s country (+91)', async ({ page, pickMePage, pickMeConfig }) => {
+      const orgDetails = orgDetailsReply(page);
+      await pickMePage.goto(pickMeConfig.route.code, { stop: pickMeConfig.onDemandStop.id });
+      await (await orgDetails).finished();
+      await pickMePage.openForm(pickMeConfig.onDemandStop.name);
+      await expect(pickMePage.phoneDialCode).toHaveText(/^\+91\b/);
+    });
+
+    test('@negative PM_FORM_014: Verify that the phone field shows the org\'s country (+91) even when the form opens before the org details arrive', async ({ page, pickMePage, pickMeConfig }) => {
+      let release = () => {};
+      const formOpen = new Promise<void>((resolve) => { release = resolve; });
+      await page.route(/\/organization-details(\?|$)/, async (route) => {
+        if (route.request().method() !== 'OPTIONS') await formOpen;
+        await route.fallback();
+      });
+      const orgDetails = orgDetailsReply(page);
       await pickMePage.goto(pickMeConfig.route.code, { stop: pickMeConfig.onDemandStop.id });
       await pickMePage.openForm(pickMeConfig.onDemandStop.name);
+      release();
+      await (await orgDetails).finished();
+      // Marked only here, so a failure in the steps above is still reported as one.
+      test.fail(true, 'Known app bug (roadmap card 25abe763): the form stays on +1 when it opens before organization-details arrives');
       await expect(pickMePage.phoneDialCode).toHaveText(/^\+91\b/);
     });
   });

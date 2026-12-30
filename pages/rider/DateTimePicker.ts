@@ -427,7 +427,7 @@ export class DateTimePicker {
       const confirmed = await this.timeInput.inputValue().catch(() => '');
       if (confirmed === label) return label;
       // Rejected — the modal stays open with a lead-time error; try the next chip.
-      const stillOpen = await this.timeModalHeading.isVisible({ timeout: 1_000 }).catch(() => false);
+      const stillOpen = await this.timeModalHeading.isVisible().catch(() => false);
       if (!stillOpen) await this.openTimeModal();
       await this.switchToGridView();
     }
@@ -505,7 +505,7 @@ export class DateTimePicker {
     // took; if not, explicitly pick a valid grid slot (which self-verifies and
     // retries across chips) on the already-bookable date.
     if ((await this.timeInput.inputValue().catch(() => '')) === '') {
-      if (await this.timeModalHeading.isVisible({ timeout: 1_000 }).catch(() => false)) {
+      if (await this.timeModalHeading.isVisible().catch(() => false)) {
         await this.closeTimeModal();
       }
       await this.pickRandomSlotViaGridView();
@@ -555,13 +555,13 @@ export class DateTimePicker {
 
   /** Text of the in-modal lead-time/earliest-slot validation error, if shown. */
   async getTimeExpiredErrorText(): Promise<string | null> {
-    if (!(await this.timeExpiredError.isVisible({ timeout: 2_000 }).catch(() => false))) return null;
+    if (!(await this.timeExpiredError.isVisible().catch(() => false))) return null;
     return (await this.timeExpiredError.textContent())?.trim() ?? null;
   }
 
   /** Text of the section-level inline error banner (no dates/slots available, etc.), if shown. */
   async getInlineErrorText(): Promise<string | null> {
-    if (!(await this.inlineErrorBanner.first().isVisible({ timeout: 2_000 }).catch(() => false))) return null;
+    if (!(await this.inlineErrorBanner.first().isVisible().catch(() => false))) return null;
     return (await this.inlineErrorBanner.first().textContent())?.trim() ?? null;
   }
 }

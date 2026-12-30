@@ -65,7 +65,7 @@ export class FutureGuestFormSection extends GuestFormSection {
     const base = await super.fillRequiredFields({ ...overrides, riders });
 
     let room: string | undefined;
-    if (await this.roomInput.isVisible({ timeout: 2_000 }).catch(() => false)) {
+    if (await this.roomInput.isVisible().catch(() => false)) {
       room = overrides.room || `R${Math.floor(100 + Math.random() * 900)}`;
       await this.fillRoom(room);
     }
@@ -92,7 +92,7 @@ export class FutureGuestFormSection extends GuestFormSection {
   /** Whether the Rider Type section shows a required-field error message. */
   async hasRiderTypeError(): Promise<boolean> {
     const err = this.page.getByText(/Please select rider type/i);
-    return await err.isVisible({ timeout: 1_000 }).catch(() => false);
+    return await err.isVisible().catch(() => false);
   }
 
   /**
@@ -103,6 +103,6 @@ export class FutureGuestFormSection extends GuestFormSection {
    * future-booking specs to read clearly.
    */
   async hasTimeExpiredOnSubmitError(): Promise<boolean> {
-    return await this.timeValidationError.isVisible({ timeout: 2_000 }).catch(() => false);
+    return await this.timeValidationError.isVisible().catch(() => false);
   }
 }

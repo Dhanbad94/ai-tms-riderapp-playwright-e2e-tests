@@ -149,13 +149,6 @@ test.describe(`Have a Booking — Org-Scoped Tabs (Phone/Flight) ${RIDER_TAGS.FU
       await page.waitForTimeout(RIDER_TIMEOUTS.RIDE_COOLDOWN);
     });
 
-    // KNOWN FLAKE (backend, not app/test): the flight-search endpoint
-    // (POST /ride-bookings) lags the booking write by a variable delay that
-    // can exceed 90s, so a just-created booking is intermittently not yet
-    // findable — the same booking is viewable immediately at its /j/{code}/s
-    // URL, so only the search index is behind. submitFlightLookupWithRetry()
-    // widens the client poll window (~90s) and CI retries cover the rest, but
-    // this can only be truly fixed backend-side. Tracked in the PR description.
     /** Verify that a Flight Number lookup for a real, just-created booking succeeds and lands on the bookings page with matching details. */
     test('@sanity HB_015: Verify that looking up a real flight number finds the booking and opens the bookings page', async ({ page }) => {
       const flightNo = `FL${Math.floor(1000 + Math.random() * 9000)}`;
@@ -167,15 +160,9 @@ test.describe(`Have a Booking — Org-Scoped Tabs (Phone/Flight) ${RIDER_TAGS.FU
       // Date field defaults to "Today" — only override it if the ride ended
       // up booked for a different day (ensureBookableSlot() hops dates when
       // today's slots are sold out; see createFutureRideWithFlight above).
-      if (dateText !== 'Today') {
-        const day = dateText.match(/^(\d{1,2})/)?.[1];
-        if (day) await signInPage.selectFlightDateByDay(day);
-      }
+      await signInPage.selectFlightDate(dateText);
       await signInPage.fillFlightNumber(flightNo);
       await expect(signInPage.nextButton).toBeEnabled();
-      // Retries internally — findBookingByFlight can briefly not find a
-      // booking created moments earlier (backend search-index lag on this
-      // endpoint specifically, live-diagnosed 2026-08-21; see SignInPage.ts).
       await signInPage.submitFlightLookupWithRetry();
 
       await expect(page).toHaveURL(/\/bookings$/, { timeout: 15_000 });

@@ -32,10 +32,11 @@ name: QA Agent (report-only)
 #   SLACK_WEBHOOK_URL        already configured; the summary is posted when present
 
 on:
-  # Mon/Wed/Fri 11:07 UTC (16:37 IST), after the staging smoke (06:37),
-  # preprod (08:37) and production (09:22) runs (shared timetable, README).
+  # For Mon/Wed/Fri: Sun/Tue/Thu 21:37 UTC, behind the staging (21:07) and
+  # preprod (21:22) smoke. GitHub starts it about 6.5-11 h late, so it lands in
+  # India daytime; india_day_window.sh skips a start outside 09:00-15:59 IST.
   schedule:
-    - cron: '7 11 * * 1,3,5'
+    - cron: '37 21 * * 0,2,4'
   workflow_dispatch:
     inputs:
       environment:
@@ -61,7 +62,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Scheduled runs start only in India day hours (US night). GitHub starts them
+  # hours late, so the cron time alone can't guarantee it. Manual runs always pass.
+  india-hours:
+    runs-on: ubuntu-latest
+    outputs:
+      ok: ${{ steps.window.outputs.ok }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: Check India day hours (scheduled runs only)
+        id: window
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ] || .github/scripts/india_day_window.sh; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
   qa-agent:
+    needs: india-hours
+    if: needs.india-hours.outputs.ok == 'true'
     runs-on: ubuntu-latest
     # Agent budget is 30 min (QA_AGENT_PROMPT.md hard rule 8); the extra time
     # covers checkout, npm ci and the browser install.

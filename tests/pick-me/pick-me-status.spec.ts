@@ -68,22 +68,20 @@ test.describe(`Pick Me — status sheet ${RIDER_TAGS.FR} ${RIDER_TAGS.PICK_ME} $
   });
 
   test.describe('Driver hand-back', () => {
-    test('PM_ST_008: Verify that a driver handing the request back shows their reason, then "Finding You Another Driver" after 8 seconds', async ({ openPickMeRequest, pickMePage, page }) => {
-      await page.clock.install();
+    // Since the 2026-12-28 build a request back in the queue never says it was canceled: it is still open.
+    test('PM_ST_008: Verify that a driver handing the request back shows "Finding You Another Driver" at once, not that it was canceled', async ({ openPickMeRequest, pickMePage }) => {
       await openPickMeRequest({ driver_cancel: { at: isoMinutesAgo(0), reason: 'Vehicle issue', ...SHUTTLE } });
-      await expect(pickMePage.sheetHeading('Driver Canceled Your Request')).toBeVisible({ timeout: RIDER_TIMEOUTS.FORM_LOAD });
-      await expect(pickMePage.statusMessage).toHaveText('Vehicle issue');
-      await expect(pickMePage.shuttleRow).toContainText('Test Driver');
-
-      await page.clock.fastForward(9_000);
-      await expect(pickMePage.sheetHeading('Finding You Another Driver')).toBeVisible();
-      await expect(pickMePage.statusMessage).toHaveText('Your driver canceled. We\'re searching for a replacement.');
+      await expect(pickMePage.sheetHeading('Finding You Another Driver')).toBeVisible({ timeout: RIDER_TIMEOUTS.FORM_LOAD });
+      await expect(pickMePage.statusMessage).toHaveText("We're looking for a new driver for you.");
+      await expect(pickMePage.sheetHeading('Driver Canceled Your Request')).toBeHidden();
+      await expect(pickMePage.shuttleRow, 'the driver who gave it back is not shown').toBeHidden();
+      await expect(pickMePage.cancelRideButton, 'the rider can still cancel').toBeVisible();
     });
 
-    test('PM_ST_009: Verify that a hand-back without a reason says "Your driver canceled the request."', async ({ openPickMeRequest, pickMePage }) => {
-      await openPickMeRequest({ driver_cancel: { at: isoMinutesAgo(0), ...SHUTTLE } });
-      await expect(pickMePage.sheetHeading('Driver Canceled Your Request')).toBeVisible({ timeout: RIDER_TIMEOUTS.FORM_LOAD });
-      await expect(pickMePage.statusMessage).toHaveText('Your driver canceled the request.');
+    test('PM_ST_009: Verify that a hand-back because the trip ended before the stop says the shuttle did not come', async ({ openPickMeRequest, pickMePage }) => {
+      await openPickMeRequest({ driver_cancel: { at: isoMinutesAgo(0), reason: 'Trip ended before reaching the stop', ...SHUTTLE } });
+      await expect(pickMePage.sheetHeading('Finding You Another Driver')).toBeVisible({ timeout: RIDER_TIMEOUTS.FORM_LOAD });
+      await expect(pickMePage.statusMessage).toHaveText("The shuttle did not come to your stop. We're looking for another shuttle for you.");
     });
 
     test('PM_ST_010: Verify that a hand-back older than a minute goes straight to "Finding You Another Driver"', async ({ openPickMeRequest, pickMePage }) => {
@@ -127,13 +125,15 @@ test.describe(`Pick Me — status sheet ${RIDER_TAGS.FR} ${RIDER_TAGS.PICK_ME} $
       });
     }
 
-    test('PM_ST_015: Verify that a request booked on a later trip names that trip and the planned pickup time', async ({ openPickMeRequest, pickMePage, pickMeConfig }) => {
+    test('PM_ST_015: Verify that a request booked on a later trip names that trip and gives no planned pickup time', async ({ openPickMeRequest, pickMePage, pickMeConfig }) => {
       const departs = isoMinutesAgo(-45);
       const planned = isoMinutesAgo(-52);
       await openPickMeRequest({ status: 'accepted', pickup_state: 'waiting', responded_at: isoMinutesAgo(1), trip_departs_at: departs, planned_pickup_at: planned, ...SHUTTLE });
       await expect(pickMePage.sheetHeading('Driver Assigned')).toBeVisible({ timeout: RIDER_TIMEOUTS.FORM_LOAD });
       await expect(pickMePage.statusMessage).toHaveText(new RegExp(`^Booked on the ${orgClock(departs, pickMeConfig.timezone)} trip\\. The driver starts it then\\.$`));
-      await expect(pickMePage.detailRows.first()).toHaveText(new RegExp(`^Planned pickup at ${orgClock(planned, pickMeConfig.timezone)}$`));
+      // A Pick Me pickup is not on a timetable: "Planned pickup at" was removed in the 2026-12-25 build.
+      await expect(pickMePage.detailRows.first()).toHaveText(/^Requested at /);
+      await expect(pickMePage.detailRows.filter({ hasText: 'Planned pickup' })).toHaveCount(0);
     });
 
     test('PM_ST_016: Verify that once the booked trip is past its departure the delay lines count from the departure', async ({ openPickMeRequest, pickMePage }) => {
@@ -195,27 +195,63 @@ test.describe(`Pick Me — status sheet ${RIDER_TAGS.FR} ${RIDER_TAGS.PICK_ME} $
     });
   });
 
+  test.describe('Did you get on the shuttle? (the shuttle left, the driver marked nothing)', () => {
+    const left = { status: 'accepted' as const, pickup_state: 'left' as const, responded_at: isoMinutesAgo(15), operation_id: 990001, ...SHUTTLE };
+
+    test('PM_ASK_001: Verify that a rider left unmarked is asked, and YES sends "boarded" and shows "You\'re Onboard"', async ({ openPickMeRequest, pickMePage, pickMeConfig, pickMeApi }) => {
+      const request = await openPickMeRequest({ ...left, stops: buildRunStops(pickMeConfig, { departed: true }) });
+      await expect(pickMePage.askTitle).toBeVisible({ timeout: RIDER_TIMEOUTS.FORM_LOAD });
+      await expect(pickMePage.askRequestAgain).toBeVisible();
+      await expect(pickMePage.cancelRideButton).toBeHidden();
+      await pickMePage.askYes.click();
+      await expect(pickMePage.sheetHeading('You\'re Onboard')).toBeVisible({ timeout: RIDER_TIMEOUTS.FORM_LOAD });
+      await expect(pickMePage.onboardedMark).toBeVisible();
+      expect(pickMeApi.confirms()).toHaveLength(1);
+      expect(pickMeApi.confirms()[0]).toMatchObject({ body: { boarded: true }, pickMeKey: request.owner_key });
+    });
+
+    test('PM_ASK_002: Verify that REQUEST AGAIN keeps the request open and shows "Finding You Another Driver"', async ({ openPickMeRequest, pickMePage, pickMeConfig, pickMeApi }) => {
+      await openPickMeRequest({ ...left, stops: buildRunStops(pickMeConfig, { departed: true }) });
+      await expect(pickMePage.askTitle).toBeVisible({ timeout: RIDER_TIMEOUTS.FORM_LOAD });
+      await pickMePage.askRequestAgain.click();
+      await expect(pickMePage.sheetHeading('Finding You Another Driver')).toBeVisible({ timeout: RIDER_TIMEOUTS.FORM_LOAD });
+      expect(pickMeApi.confirms()).toHaveLength(1);
+      expect(pickMeApi.confirms()[0]).toMatchObject({ body: { boarded: false } });
+      expect(pickMeApi.creates(), 'the same request goes on, no second one is made').toHaveLength(0);
+      expect(pickMeApi.cancels()).toHaveLength(0);
+    });
+
+    test('@negative PM_ASK_003: Verify that an answer the server refuses shows its message and keeps the question open', async ({ openPickMeRequest, pickMePage, pickMeConfig, pickMeApi }) => {
+      pickMeApi.confirmAnswer = { json: { code: 400, message: 'This trip has already ended.', response: {} } };
+      await openPickMeRequest({ ...left, stops: buildRunStops(pickMeConfig, { departed: true }) });
+      await pickMePage.askYes.click({ timeout: RIDER_TIMEOUTS.FORM_LOAD });
+      await expect(pickMePage.toast).toContainText('This trip has already ended.');
+      await expect(pickMePage.askTitle).toBeVisible();
+      await expect(pickMePage.askYes).toBeEnabled();
+    });
+  });
+
   test.describe('On board', () => {
     const onboard = { status: 'accepted' as const, pickup_state: 'picked_up' as const, responded_at: isoMinutesAgo(15), operation_id: 990001, shuttle_serial: 'PMTEST-SERIAL', ...SHUTTLE };
 
-    test('@smoke PM_TRIP_006: Verify that a picked-up rider sees "You\'re Onboard", the picked stop and the next stop, with no Cancel Ride', async ({ openPickMeRequest, pickMePage, pickMeConfig }) => {
+    test('@smoke PM_TRIP_006: Verify that a picked-up rider sees "You\'re Onboard", "In Trip" and the picked stop, with no Cancel Ride', async ({ openPickMeRequest, pickMePage, pickMeConfig }) => {
       await openPickMeRequest({ ...onboard, stops: buildRunStops(pickMeConfig, { stopsBefore: 1, departed: true }) });
       await expect(pickMePage.sheetHeading('You\'re Onboard')).toBeVisible({ timeout: RIDER_TIMEOUTS.FORM_LOAD });
-      await expect(pickMePage.tripDescription).toHaveText('Next stop ETA');
       await expect(pickMePage.sheet.getByText('In Trip', { exact: true })).toBeVisible();
       await expect(pickMePage.stopBand).toContainText(pickMeConfig.onDemandStop.name);
       await expect(pickMePage.stopBand).toContainText('Picked');
-      await expect(pickMePage.stopBand).toContainText(pickMeConfig.secondOnDemandStop.name);
-      await expect(pickMePage.stopBand).toContainText('Your next stop');
+      // The next stop and its ETA were taken off this sheet in the 2026-12-24 build.
       await expect(pickMePage.onboardedMark).toBeVisible();
       await expect(pickMePage.cancelRideButton).toBeHidden();
     });
 
-    test('PM_TRIP_007: Verify that on board with no stop left the sheet says "You are in a trip now!"', async ({ openPickMeRequest, pickMePage, pickMeConfig }) => {
+    test('PM_TRIP_007: Verify that on board with no stop left the sheet still shows "In Trip" and the picked stop', async ({ openPickMeRequest, pickMePage, pickMeConfig }) => {
       const stops = buildRunStops(pickMeConfig, { departed: true }).slice(0, -1);
       await openPickMeRequest({ ...onboard, stops });
       await expect(pickMePage.sheetHeading('You\'re Onboard')).toBeVisible({ timeout: RIDER_TIMEOUTS.FORM_LOAD });
-      await expect(pickMePage.tripDescription).toHaveText('You are in a trip now!');
+      await expect(pickMePage.sheet.getByText('In Trip', { exact: true })).toBeVisible();
+      await expect(pickMePage.stopBand).toContainText(pickMeConfig.onDemandStop.name);
+      await expect(pickMePage.stopBand).toContainText('Picked');
       await expect(pickMePage.onboardedMark).toBeVisible();
     });
   });

@@ -49,6 +49,10 @@ export class PickMePage {
   readonly callOperatorLink: Locator;
   readonly cancelRideButton: Locator;
   readonly onboardedMark: Locator;
+  /** "Did you get on the shuttle?": the shuttle left the rider's stop with them unmarked. */
+  readonly askTitle: Locator;
+  readonly askRequestAgain: Locator;
+  readonly askYes: Locator;
   readonly viewRouteButton: Locator;
   readonly stopsInfoIcon: Locator;
   readonly stopsTooltip: Locator;
@@ -94,6 +98,9 @@ export class PickMePage {
     this.callOperatorLink = this.sheet.getByRole('link', { name: 'Call Operator' });
     this.cancelRideButton = this.sheet.getByRole('button', { name: 'Cancel Ride' });
     this.onboardedMark = this.sheet.getByText('Onboarded', { exact: true });
+    this.askTitle = this.statusTitle.filter({ hasText: 'Did you get on the shuttle?' });
+    this.askRequestAgain = this.sheet.getByRole('button', { name: 'REQUEST AGAIN', exact: true });
+    this.askYes = this.sheet.getByRole('button', { name: 'YES', exact: true });
     this.viewRouteButton = page.getByRole('button', { name: 'View Route' });
     this.stopsInfoIcon = this.sheet.getByRole('img', { name: 'info' });
     this.stopsTooltip = this.sheet.locator('[class*="PickMeModal_tooltipText__"]');

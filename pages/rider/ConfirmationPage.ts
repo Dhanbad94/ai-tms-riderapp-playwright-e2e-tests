@@ -83,7 +83,7 @@ export class ConfirmationPage {
       waitUntil: 'domcontentloaded',
     });
     const closeBtn = this.page.locator('[aria-label="Close"], button:has-text("×")').first();
-    if (await closeBtn.isVisible({ timeout: 2_000 }).catch(() => false)) {
+    if (await closeBtn.isVisible().catch(() => false)) {
       await closeBtn.click();
     }
     // Wait for page content instead of hardcoded sleep

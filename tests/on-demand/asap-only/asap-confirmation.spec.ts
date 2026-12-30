@@ -19,12 +19,15 @@ async function submitRideAndGetCode(page: import('@playwright/test').Page): Prom
   await gf.submitAndAwaitTracking();
   // Dismiss any dev error overlay
   const closeBtn = page.locator('[aria-label="Close"], button:has-text("×")').first();
-  if (await closeBtn.isVisible({ timeout: 2_000 }).catch(() => false)) await closeBtn.click();
+  if (await closeBtn.isVisible().catch(() => false)) await closeBtn.click();
   await page.getByRole("heading").first().waitFor({ state: "visible", timeout: 15_000 });
   const match = page.url().match(/\/j\/([^/]+)\/s/);
   if (!match || !match[1]) throw new Error(`Failed to extract ride code from URL: ${page.url()}`);
   return match[1];
 }
+
+/** Status titles a just-submitted ride can show. */
+const RIDE_STATUS = /Request Submitted|Finding Driver|Driver Assigned/i;
 
 test.describe(`ASAP Only — Confirmation Page ${RIDER_TAGS.ASAP} ${RIDER_TAGS.CREATES_RIDE} ${RIDER_TAGS.REGRESSION}`, () => {
   test.beforeEach(async () => {
@@ -38,7 +41,7 @@ test.describe(`ASAP Only — Confirmation Page ${RIDER_TAGS.ASAP} ${RIDER_TAGS.C
 
   test('@sanity ASAP_032: Verify that the confirmation screen shows ride status text and not the bookings card', async ({ page }) => {
     await submitRideAndGetCode(page);
-    const status = page.getByText(/Request Submitted|Finding Driver|Driver Assigned/i);
+    const status = page.getByText(RIDE_STATUS);
     await expect(status.first()).toBeVisible({ timeout: RIDER_TIMEOUTS.CONFIRMATION });
     await expect(page.getByText('View All Bookings')).not.toBeVisible();
   });
@@ -49,10 +52,9 @@ test.describe(`ASAP Only — Confirmation Page ${RIDER_TAGS.ASAP} ${RIDER_TAGS.C
     test.skip(getRiderConfig().name === 'staging', 'Skipped on staging for now — runs on preproduction/production');
     await submitRideAndGetCode(page);
     // In ASAP mode, the PickupDropoff header is hidden — verify absence
-    const pickupVisible = await page.getByText(stops.pickup).first().isVisible().catch(() => false);
-    const dropoffVisible = await page.getByText(stops.dropoff).first().isVisible().catch(() => false);
-    expect(pickupVisible).toBe(false);
-    expect(dropoffVisible).toBe(false);
+    await expect(page.getByText(RIDE_STATUS).first()).toBeVisible({ timeout: RIDER_TIMEOUTS.CONFIRMATION });
+    await expect(page.getByText(stops.pickup).filter({ visible: true })).toHaveCount(0);
+    await expect(page.getByText(stops.dropoff).filter({ visible: true })).toHaveCount(0);
   });
 
   test('ASAP_034: Verify that the confirmation screen shows a ride status message', async ({ page }) => {
@@ -85,17 +87,15 @@ test.describe(`ASAP Only — Confirmation Page ${RIDER_TAGS.ASAP} ${RIDER_TAGS.C
 
   test('Verify that the confirmation screen shows a Call Operator or Cancel Ride option', async ({ page }) => {
     await submitRideAndGetCode(page);
-    const callOp = await page.getByText(/Call Operator/i).isVisible().catch(() => false);
-    const cancel = await page.getByText(/Cancel Ride/i).isVisible().catch(() => false);
-    expect(callOp || cancel).toBe(true);
+    await expect(page.getByText(/Call Operator|Cancel Ride/i).first()).toBeVisible({ timeout: RIDER_TIMEOUTS.CONFIRMATION });
   });
 
   test('ASAP_040: Verify that the ride details request includes the booking ride code', async ({ page }) => {
-    let rideDetailsUrl = '';
-    page.on('request', (req) => { if (req.url().includes('ride-details')) rideDetailsUrl = req.url(); });
+    const urls: string[] = [];
+    page.on('request', (req) => { if (req.url().includes('ride-details')) urls.push(req.url()); });
     const code = await submitRideAndGetCode(page);
 
-    if (rideDetailsUrl) expect(rideDetailsUrl).toContain(code);
+    await expect.poll(() => urls.some((url) => url.includes(code)), { message: `a ride-details request for ${code}`, timeout: RIDER_TIMEOUTS.CONFIRMATION }).toBe(true);
   });
 
   test('@map Verify that the confirmation screen loads without critical application errors', async ({ page }) => {
@@ -110,14 +110,13 @@ test.describe(`ASAP Only — Confirmation Page ${RIDER_TAGS.ASAP} ${RIDER_TAGS.C
 
   test('Verify that the confirmation screen renders meaningful page content', async ({ page }) => {
     await submitRideAndGetCode(page);
-    const body = await page.locator('body').textContent();
-    expect(body?.length).toBeGreaterThan(50);
+    await expect(page.getByText(RIDE_STATUS).first()).toBeVisible({ timeout: RIDER_TIMEOUTS.CONFIRMATION });
+    await expect(page.getByText(/Call Operator|Cancel Ride/i).first()).toBeVisible();
   });
 
   test('Verify that the confirmation screen shows a progress animation or status card', async ({ page }) => {
     await submitRideAndGetCode(page);
-    const el = page.locator('[class*="progressAnimation"], [class*="ProgressAnimation"], h2, h3');
-    await expect(el.first()).toBeVisible({ timeout: RIDER_TIMEOUTS.CONFIRMATION });
+    await expect(page.getByText(RIDE_STATUS).first()).toBeVisible({ timeout: RIDER_TIMEOUTS.CONFIRMATION });
   });
 
   // ASAP_049: After submitting, the tracking screen shows a rider-details card

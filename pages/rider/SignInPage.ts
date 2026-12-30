@@ -1,6 +1,7 @@
 import { Page, Locator, expect } from '@playwright/test';
 import { RIDER_TIMEOUTS } from '../../constants';
 import { getRiderConfig } from '../../utils/rider-config';
+import { gotoHydrated } from '../../helpers/goto-hydrated';
 
 /**
  * Page Object for the "Have a booking?" phone/flight lookup page (/sign-in).
@@ -97,8 +98,7 @@ export class SignInPage {
     if (options.showFlight) {
       url += `?showFlight${options.orgCode ? `&orgCode=${options.orgCode}` : ''}`;
     }
-    await this.page.goto(url, { waitUntil: 'domcontentloaded' });
-    await expect(this.heading).toBeVisible({ timeout: RIDER_TIMEOUTS.FORM_LOAD });
+    await gotoHydrated(this.page, url, this.heading, RIDER_TIMEOUTS.FORM_LOAD);
   }
 
   async switchToPhoneTab() {
@@ -123,7 +123,7 @@ export class SignInPage {
 
   /** Trimmed text of the phone-tab error box (empty string if not shown). */
   async getPhoneErrorText(): Promise<string> {
-    const visible = await this.phoneErrorBox.isVisible({ timeout: 1_000 }).catch(() => false);
+    const visible = await this.phoneErrorBox.isVisible().catch(() => false);
     if (!visible) return '';
     return ((await this.phoneErrorBox.textContent()) ?? '').trim();
   }
@@ -133,34 +133,41 @@ export class SignInPage {
   }
 
   /**
-   * Change the Flight tab's "Select Day" date away from its default (Today)
-   * to a specific day-of-month. Needed when the ride being looked up was
-   * booked for a different day than today — findBookingByFlight requires the
-   * looked-up booking_date to match the ride's actual pickup date exactly
-   * (live-verified: a mismatch returns no match, not an error). Mirrors
-   * DateTimePicker.selectDateByDay()'s retry — same MUI DatePicker component,
-   * same day-cell detachment/overlay-intercept quirks.
+   * Set the Flight tab's "Select Day" to the date a ride was booked for, given
+   * as the location screen shows it ("31 Dec, 2026"; "Today" is already the
+   * default). Both screens use the same format (D MMM, YYYY), so the field is
+   * checked against that text before returning: findBookingByFlight only
+   * matches the exact pickup date, and a click that lands while the calendar
+   * is still opening selects nothing without any error. On 2026-12-30 that
+   * left the field on Today in three runs and every lookup asked for the wrong
+   * day (BK_001, BK_004).
    */
-  async selectFlightDateByDay(day: number | string) {
-    await this.flightDateInput.click();
-    const MAX_ATTEMPTS = 3;
-    let lastError: unknown;
-    for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-      try {
-        const dayCell = this.page.locator('.MuiPickersDay-root', { hasText: new RegExp(`^${day}$`) }).first();
-        await dayCell.waitFor({ state: 'visible', timeout: RIDER_TIMEOUTS.DATE_PICKER });
-        await dayCell.click({ force: true, timeout: RIDER_TIMEOUTS.DATE_PICKER });
-        return;
-      } catch (err) {
-        lastError = err;
+  async selectFlightDate(dateText: string) {
+    if (dateText === 'Today') return;
+    const parts = dateText.match(/^(\d{1,2}) ([A-Z][a-z]{2})[a-z]*, (\d{4})$/);
+    if (!parts) throw new Error(`Unexpected pick-up date text: "${dateText}"`);
+    const [, day, month, year] = parts;
+    const monthLabel = this.page.locator('.MuiPickersCalendarHeader-label');
+    const wantedMonth = new RegExp(`^${month}[a-z]* ${year}$`);
+    const dayCell = this.page.locator('.MuiPickersDay-root').filter({ hasText: new RegExp(`^${day}$`) });
+
+    await expect(async () => {
+      if (!(await monthLabel.isVisible())) await this.flightDateInput.click();
+      await expect(monthLabel).toBeVisible({ timeout: 3_000 });
+      // The booked day can be in the next month (bookings made on the last days of a month).
+      if (!wantedMonth.test(((await monthLabel.textContent()) ?? '').trim())) {
+        await this.page.getByRole('button', { name: /^Next month$/i }).click({ timeout: 3_000 });
+        await expect(monthLabel).toHaveText(wantedMonth, { timeout: 3_000 });
       }
-    }
-    throw lastError;
+      // force: MUI's week row sits over the day button (see DateTimePicker.selectDateByDay).
+      await dayCell.click({ force: true, timeout: 3_000 });
+      await expect(this.flightDateInput).toHaveValue(dateText, { timeout: 3_000 });
+    }, `flight date should change to ${dateText}`).toPass({ timeout: 2 * RIDER_TIMEOUTS.DATE_PICKER });
   }
 
   /** Trimmed text of the flight-tab error box (empty string if not shown). */
   async getFlightErrorText(): Promise<string> {
-    const visible = await this.flightErrorBox.isVisible({ timeout: 1_000 }).catch(() => false);
+    const visible = await this.flightErrorBox.isVisible().catch(() => false);
     if (!visible) return '';
     return ((await this.flightErrorBox.textContent()) ?? '').trim();
   }
@@ -174,17 +181,17 @@ export class SignInPage {
   }
 
   /**
-   * Submit the Flight tab and retry if the just-created booking isn't found
-   * yet. Live-diagnosed (2026-08-21): findBookingByFlight (POST
-   * /ride-bookings) can briefly return no match for a booking that was JUST
-   * created seconds earlier via POST /request — a genuine backend
-   * eventual-consistency gap on the search endpoint specifically (the same
-   * booking is immediately viewable at its own /j/{code}/s URL, so the write
-   * itself isn't delayed, only its visibility to this particular search).
-   * Retries the click after a short backoff rather than padding a single
-   * fixed wait, which measurably did not eliminate the race on its own.
+   * Submit the Flight tab, repeating it a few times in case the search does
+   * not return a just-created booking yet. A failed lookup keeps the values in
+   * the form, so Next sends the same query again.
+   *
+   * Set the date with selectFlightDate() first. The "search lag" of 60-90 s
+   * noted here before 2026-12-30 was, in every run traced that day, a lookup
+   * for the wrong date, which no number of repeats can fix. Four attempts take
+   * about 30 s and leave the caller time to cancel its ride before the test
+   * timeout.
    */
-  async submitFlightLookupWithRetry(maxAttempts = 8): Promise<void> {
+  async submitFlightLookupWithRetry(maxAttempts = 4): Promise<void> {
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       await this.clickNext();
       const navigated = await this.page
@@ -192,17 +199,7 @@ export class SignInPage {
         .then(() => true)
         .catch(() => false);
       if (navigated) return;
-
-      if (attempt < maxAttempts - 1) {
-        // Linear backoff, capped so late attempts still re-probe promptly once
-        // the index catches up rather than sleeping ever longer. Total poll
-        // window ≈ 90s across the attempts — the observed lag can exceed 60s,
-        // so this clears it on the first test attempt instead of leaning on the
-        // whole-test retry (which wastes a fresh ride creation).
-        await this.page.waitForTimeout(Math.min(2_000 * (attempt + 1), 8_000));
-        // A failed lookup returns to the Flight tab with the same values
-        // still filled in — clicking Next again re-submits the same query.
-      }
+      if (attempt < maxAttempts - 1) await this.page.waitForTimeout(2_000 * (attempt + 1));
     }
     throw new Error(`Flight lookup did not navigate to /bookings after ${maxAttempts} attempts.`);
   }
