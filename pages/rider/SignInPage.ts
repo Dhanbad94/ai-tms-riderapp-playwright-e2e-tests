@@ -135,8 +135,9 @@ export class SignInPage {
   /**
    * Set the Flight tab's "Select Day" to the date a ride was booked for, given
    * as the location screen shows it ("31 Dec, 2026"; "Today" is already the
-   * default). Both screens use the same format (D MMM, YYYY), so the field is
-   * checked against that text before returning: findBookingByFlight only
+   * default). This field shows the same text, except that it pads the day
+   * ("1 Jan, 2027" becomes "01 Jan, 2027"). The field is checked against it
+   * before returning: findBookingByFlight only
    * matches the exact pickup date, and a click that lands while the calendar
    * is still opening selects nothing without any error. On 2026-12-30 that
    * left the field on Today in three runs and every lookup asked for the wrong
@@ -146,7 +147,9 @@ export class SignInPage {
     if (dateText === 'Today') return;
     const parts = dateText.match(/^(\d{1,2}) ([A-Z][a-z]{2})[a-z]*, (\d{4})$/);
     if (!parts) throw new Error(`Unexpected pick-up date text: "${dateText}"`);
-    const [, day, month, year] = parts;
+    const [, dayText, month, year] = parts;
+    const day = Number(dayText);
+    const shownDate = new RegExp(`^0?${day} ${month}, ${year}$`);
     const monthLabel = this.page.locator('.MuiPickersCalendarHeader-label');
     const wantedMonth = new RegExp(`^${month}[a-z]* ${year}$`);
     const dayCell = this.page.locator('.MuiPickersDay-root').filter({ hasText: new RegExp(`^${day}$`) });
@@ -161,7 +164,7 @@ export class SignInPage {
       }
       // force: MUI's week row sits over the day button (see DateTimePicker.selectDateByDay).
       await dayCell.click({ force: true, timeout: 3_000 });
-      await expect(this.flightDateInput).toHaveValue(dateText, { timeout: 3_000 });
+      await expect(this.flightDateInput).toHaveValue(shownDate, { timeout: 3_000 });
     }, `flight date should change to ${dateText}`).toPass({ timeout: 2 * RIDER_TIMEOUTS.DATE_PICKER });
   }
 
