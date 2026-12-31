@@ -3,7 +3,7 @@ name: Rider Tests — Preproduction
 on:
   # Preproduction has had its OWN database since 2026-11 (separated from
   # production), so it now runs the FULL suite like staging, ride-creating tests
-  # included: smoke Mon/Wed/Fri and a serial regression on Fri, in India daytime.
+  # included: smoke Mon/Wed/Fri and a serial regression on Sun, in India daytime.
   # The queue step keeps runs from overlapping (README "Scheduled runs").
   # History: paused in Oct 2026 when every run failed after the preprod hosts
   # were renamed; re-enabled 2026-11-29.
@@ -13,8 +13,8 @@ on:
     # 09:00-15:00 IST, and india_day_window.sh skips a start outside 09:00-15:59.
     # Smoke tests for Mon/Wed/Fri: Sun/Tue/Thu 21:22 UTC
     - cron: '22 21 * * 0,2,4'
-    # Full regression for Fri: Thu 22:07 UTC
-    - cron: '7 22 * * 4'
+    # Full regression for Sun: Sat 23:22 UTC, after the staging one
+    - cron: '22 23 * * 6'
 
   # Manual trigger. regression / all create real rides in the preproduction
   # database (preprod's own — not production's).
@@ -140,7 +140,7 @@ jobs:
           # Pick by the cron that fired (exact), not the clock hour: GitHub can
           # start scheduled runs late, which would misclassify an hour check.
           if [ "${{ github.event_name }}" == "schedule" ]; then
-            if [ "${{ github.event.schedule }}" == "7 22 * * 4" ]; then
+            if [ "${{ github.event.schedule }}" == "22 23 * * 6" ]; then
               TYPE="regression"
             else
               TYPE="smoke"

@@ -9,8 +9,8 @@ on:
     # Overlaps are prevented by the queue step below (README "Scheduled runs").
     # Smoke tests for Mon/Wed/Fri: Sun/Tue/Thu 21:07 UTC
     - cron: '7 21 * * 0,2,4'
-    # Full regression for Wed: Tue 22:07 UTC
-    - cron: '7 22 * * 2'
+    # Full regression for Sun: Sat 21:07 UTC
+    - cron: '7 21 * * 6'
 
   # Manual trigger
   workflow_dispatch:
@@ -138,7 +138,7 @@ jobs:
           # start scheduled runs late, and a delayed smoke would have been
           # misread as the long serial regression.
           if [ "${{ github.event_name }}" == "schedule" ]; then
-            if [ "${{ github.event.schedule }}" == "7 22 * * 2" ]; then
+            if [ "${{ github.event.schedule }}" == "7 21 * * 6" ]; then
               TYPE="regression"
             else
               TYPE="smoke"
