@@ -1,5 +1,6 @@
 import { Page, Locator, expect } from '@playwright/test';
 import { RIDER_TIMEOUTS } from '../../constants';
+import { getRiderConfig } from '../../utils/rider-config';
 
 /**
  * Page Object for the "Pick-up Date & Time" section (GuestForm), shown on the
@@ -299,6 +300,30 @@ export class DateTimePicker {
     return (await this.dateInput.inputValue().catch(async () => (await this.dateInput.textContent()) ?? '')) ?? '';
   }
 
+  /**
+   * Whether the selected date is one staging refuses to book: on the last day
+   * of a month its server answers "Booking capacity has changed" or "Invalid
+   * time slot" for slots its own /slots lists as free (2026-11-30 and
+   * 2026-12-31; other dates are accepted). Tests that only need some ride use
+   * another day instead. Always false on the other environments.
+   */
+  private async isRefusedMonthEnd(): Promise<boolean> {
+    if (getRiderConfig().name !== 'staging') return false;
+    // "31 Dec, 2026", or the literal "Today" (the browser runs in the org's timezone).
+    const text = await this.getSelectedDateText();
+    return this.page.evaluate((shown) => {
+      const date = /^today$/i.test(shown.trim()) ? new Date() : new Date(shown.replace(',', ''));
+      return new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1).getDate() === 1;
+    }, text);
+  }
+
+  /** Pick a day in the open calendar and wait for that day's /slots answer (the previous day's slots stay enabled until then). */
+  private async selectDateAndAwaitSlots(day: string) {
+    const slots = this.page.waitForResponse((res) => /\/slots\//.test(res.url()), { timeout: RIDER_TIMEOUTS.SLOTS_LOAD }).catch(() => null);
+    await this.selectDateByDay(day);
+    await slots;
+  }
+
   /** Click the Pick-up Time field to open the time-selection modal. */
   async openTimeModal() {
     await this.timeInput.click();
@@ -460,12 +485,12 @@ export class DateTimePicker {
     // stays disabled for the whole slots-load window (genuinely sold out).
     try {
       await expect(this.timeInput).toBeEnabled({ timeout: RIDER_TIMEOUTS.SLOTS_LOAD });
-      return;
+      if (!(await this.isRefusedMonthEnd())) return;
     } catch {
       // Auto-selected date has no bookable slots — hop to another date below.
     }
 
-    // The auto-selected date is sold out / past its last slot: never retry it.
+    // The auto-selected date is sold out, past its last slot or refused by staging: never retry it.
     await this.openDatePicker();
     const current = await this.selectedDateKey();
     const tried = new Set<string>(current ? [current] : []);
@@ -474,9 +499,10 @@ export class DateTimePicker {
       if (candidates.length === 0) break;
       const pick = candidates[Math.floor(Math.random() * candidates.length)]!;
       tried.add(pick.key);
-      await this.selectDateByDay(pick.day);
+      await this.selectDateAndAwaitSlots(pick.day);
       try {
         await expect(this.timeInput).toBeEnabled({ timeout: RIDER_TIMEOUTS.SLOTS_LOAD });
+        if (await this.isRefusedMonthEnd()) continue;
         return;
       } catch {
         // This date is also sold out — loop tries the next candidate.
@@ -539,10 +565,10 @@ export class DateTimePicker {
       if (candidates.length === 0) break;
       const pick = candidates[Math.floor(Math.random() * candidates.length)]!;
       tried.add(pick.key);
-      await this.selectDateByDay(pick.day);
+      await this.selectDateAndAwaitSlots(pick.day);
       try {
         await expect(this.timeInput).toBeEnabled({ timeout: RIDER_TIMEOUTS.SLOTS_LOAD });
-        day = pick.day;
+        if (!(await this.isRefusedMonthEnd())) day = pick.day;
       } catch {
         // Sold out — try the next candidate date.
       }
