@@ -16,7 +16,7 @@
  *   POST /new-start-trip             {route_id, shuttle_id, serial_number, trip_id, service_date}
  *   POST /run-stop-progress          {operation_id, stop_id, occurrence, event: arrived|departed}
  *   POST /pickup-status              {request_id, pickup_status: 1 picked up | 0 no show}
- *   POST /end-trip                   {route_id} (refused while a Pick Me rider is unmarked)
+ *   POST /end-trip                   {route_id} (staging no longer refuses it while a Pick Me rider is unmarked)
  *
  * The driver app picks a shuttle BEFORE starting a trip; skipping that makes
  * end-trip answer 500 and the rider sees no shuttle, so startTrip() does both.
@@ -153,6 +153,10 @@ export class PickMeDriverClient {
    * Pick the org's first free shuttle and start the trip a request was booked
    * on (the trip_id / service_date the accept answered; null trip = a run of
    * its own). Throws with the API's message if either step is refused.
+   *
+   * A new request can be booked on a trip that ended seconds ago; the server
+   * then answers "This trip has just been completed. Please try again in a few
+   * seconds.", so that one answer is retried for up to a minute.
    */
   async startTrip(routeId: number, tripId: number | null, serviceDate: string | null): Promise<StartedRun> {
     const shuttles = (await this.call('get', 'shuttle-list')).response.shuttles as { id: number; name: string; vin: string; serial: string; assigned: boolean }[] | undefined;
@@ -160,9 +164,15 @@ export class PickMeDriverClient {
     if (!shuttle) throw new Error(`No free shuttle for ${this.account.label}`);
     const picked = await this.call('post', 'pick-shuttle', { shuttle_update: shuttle.vin, previous_driver: 0 });
     if (picked.code !== 200) throw new Error(`pick-shuttle refused: ${picked.message}`);
-    const started = await this.call('post', 'new-start-trip', {
+    const start = () => this.call('post', 'new-start-trip', {
       route_id: routeId, shuttle_id: shuttle.id, serial_number: shuttle.serial, trip_id: tripId ?? '', service_date: serviceDate ?? '',
     });
+    const deadline = Date.now() + 60_000;
+    let started = await start();
+    while (started.code !== 200 && /just been completed/i.test(started.message) && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 5_000));
+      started = await start();
+    }
     if (started.code !== 200) throw new Error(`new-start-trip refused: ${started.message}`);
     const operation = (started.response.operation ?? {}) as { operation_id?: string; fr_trip_id?: number; service_date?: string };
     return {
@@ -223,7 +233,7 @@ export class PickMeDriverClient {
 
   /**
    * Cleanup: end this driver's open trip on `routeId`, if any. Riders still
-   * unmarked are marked no-show first (end-trip refuses otherwise). Safe to
+   * unmarked are marked no-show first where end-trip refuses because of them. Safe to
    * call when no trip is running.
    */
   async finishOpenTrip(routeId: number): Promise<void> {
@@ -234,5 +244,22 @@ export class PickMeDriverClient {
       ended = await this.endTrip(routeId);
     }
     if (ended.code !== 200 && pending.length > 0) throw new Error(`Could not end the trip on route ${routeId}: ${ended.message}`);
+  }
+
+  /**
+   * Cleanup: leave this driver with no trip on `routeId`, no accepted request
+   * and no shuttle. The order matters: the server refuses to take the shuttle
+   * back while the driver still has an accepted request (a test that failed
+   * between accept and start leaves one), and a shuttle left behind makes
+   * pick-shuttle fail in every later trip test.
+   */
+  async reset(routeId: number): Promise<void> {
+    await this.finishOpenTrip(routeId);
+    const stops = ((await this.pickMeList(routeId)).response.stops ?? []) as { requests?: DriverPickMeRow[] }[];
+    for (const row of stops.flatMap((s) => s.requests ?? []).filter((r) => r.accepted_by_me)) {
+      // A refusal here is not final: releaseShuttle() fails the test if the shuttle is still held.
+      await this.moveToQueue(row.request_id, 'Automation: test cleanup');
+    }
+    await this.releaseShuttle();
   }
 }
